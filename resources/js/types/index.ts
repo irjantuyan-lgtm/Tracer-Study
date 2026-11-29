@@ -80,10 +80,77 @@ export interface AlumniApiItem {
   } | null;
 }
 
+export interface AuditLogApiItem {
+  id: number;
+  aksi: string;
+  tabel_terkait?: string | null;
+  id_terkait?: number | string | null;
+  waktu?: string | null;
+  ip_address?: string | null;
+  user?: string | null;
+}
+
+export interface PeriodeApiItem {
+  id: number;
+  prodi_id: number;
+  instrumen_snapshot_id: number;
+  nama_periode: string;
+  tahun_periode: number;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+  status: "Draft" | "Aktif" | "Ditutup" | "Diarsipkan" | string;
+  created_at?: string;
+  program_studi?: {
+    id: number;
+    nama_prodi: string;
+  } | null;
+  instrumen_snapshot?: {
+    id: number;
+    nama_instrumen?: string;
+    judul?: string;
+  } | null;
+}
+
+export interface DosenApiItem {
+  id: number;
+  prodi_id: number;
+  nidn: string;
+  nama_lengkap: string;
+  program_studi?: {
+    id: number;
+    nama_prodi: string;
+  } | null;
+}
+
+export interface ProdiApiItem {
+  id: number;
+  kode_prodi: string;
+  nama_prodi: string;
+  jenjang: string;
+}
+
+export interface UserApiItem {
+  id: number;
+  username: string;
+  role_id: number;
+  prodi_id?: number | null;
+  is_active: boolean | number;
+  role?: {
+    id: number;
+    nama_role: string;
+  } | null;
+}
+
 export interface ModalData {
   title: string;
   type: string;
   alumni?: AlumniApiItem;
+  periode?: PeriodeApiItem;
+  dosen?: DosenApiItem;
+  prodi?: ProdiApiItem;
+  userItem?: UserApiItem;
+  directoryType?: "lecturers" | "employees" | "programs";
+  instrumenId?: number;
   onSuccess?: () => void;
 }
 

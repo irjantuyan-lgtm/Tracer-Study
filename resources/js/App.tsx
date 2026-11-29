@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Page, Role, ModalData } from "./types";
 import { nav } from "./data";
 import { Icon, Modal } from "./components/common";
@@ -15,7 +15,35 @@ import {
   UserManagementView,
   ActivityLogsView,
   SettingsView,
-} from "./views";
+} from "./AdminViews";
+
+const validPages: Page[] = [
+  "dashboard",
+  "alumni",
+  "questionnaires",
+  "report",
+  "lecturers",
+  "employees",
+  "programs",
+  "users",
+  "logs",
+  "settings",
+];
+
+function getPageFromHash(): Page {
+  if (typeof window === "undefined") return "dashboard";
+  const cleaned = window.location.hash.replace(/^#\/?/, "") as Page;
+  return validPages.includes(cleaned) ? cleaned : "dashboard";
+}
+
+function getSavedRole(): Role {
+  if (typeof window === "undefined") return "super";
+  const saved = localStorage.getItem("role") as Role | null;
+  if (saved && ["super", "faculty", "program", "alumni"].includes(saved)) {
+    return saved;
+  }
+  return "super";
+}
 
 export default function App() {
   const isAlumniUrl =
@@ -23,17 +51,34 @@ export default function App() {
     (window.location.pathname.startsWith("/alumni") ||
       new URLSearchParams(window.location.search).get("portal") === "alumni");
 
+  const hasToken =
+    typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+
   const [portal, setPortal] = useState<"admin" | "alumni">(() =>
     isAlumniUrl ? "alumni" : "admin"
   );
-  const [loggedIn, setLoggedIn] = useState(isAlumniUrl);
-  const [role, setRole] = useState<Role>(isAlumniUrl ? "alumni" : "super");
-  const [page, setPage] = useState<Page>("dashboard");
+  const [loggedIn, setLoggedIn] = useState(() => isAlumniUrl || hasToken);
+  const [role, setRole] = useState<Role>(() =>
+    isAlumniUrl ? "alumni" : getSavedRole()
+  );
+  const [page, setPage] = useState<Page>(() => getPageFromHash());
   const [detail, setDetail] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modal, setModal] = useState<null | ModalData>(null);
   const [alumniRefreshKey, setAlumniRefreshKey] = useState(0);
+  const [questionnaireRefreshKey, setQuestionnaireRefreshKey] = useState(0);
+  const [directoryRefreshKey, setDirectoryRefreshKey] = useState(0);
+  const [userRefreshKey, setUserRefreshKey] = useState(0);
   const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      setPage(getPageFromHash());
+      setDetail(false);
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
 
   const notify = (message: string) => {
     setToast(message);
@@ -43,6 +88,9 @@ export default function App() {
   const changePage = (next: Page) => {
     setPage(next);
     setDetail(false);
+    if (window.location.hash !== `#/${next}`) {
+      window.location.hash = `#/${next}`;
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -92,8 +140,10 @@ export default function App() {
         role={role}
         logout={() => {
           localStorage.removeItem("token");
+          localStorage.removeItem("role");
           setLoggedIn(false);
           setPage("dashboard");
+          window.location.hash = "";
           setDetail(false);
           setModal(null);
           setMobileOpen(false);
@@ -139,16 +189,28 @@ export default function App() {
           {page === "questionnaires" && !detail && (
             <QuestionnairesView
               openDetail={() => setDetail(true)}
+              refreshKey={questionnaireRefreshKey}
               openModal={() =>
-                setModal({ title: "Buat Kuesioner", type: "questionnaire" })
-              }
-              openImport={() =>
-                setModal({ title: "Import Kuesioner Excel", type: "import" })
-              }
-              openEdit={(name) =>
                 setModal({
-                  title: `Edit ${name}`,
+                  title: "Buat Kuesioner",
                   type: "questionnaire",
+                  onSuccess: () => setQuestionnaireRefreshKey((k) => k + 1),
+                })
+              }
+              openImport={(instrumenId) =>
+                setModal({
+                  title: "Import Soal Kuesioner Excel",
+                  type: "import",
+                  instrumenId,
+                  onSuccess: () => setQuestionnaireRefreshKey((k) => k + 1),
+                })
+              }
+              openEdit={(item) =>
+                setModal({
+                  title: `Edit ${item.nama_periode}`,
+                  type: "questionnaire",
+                  periode: item,
+                  onSuccess: () => setQuestionnaireRefreshKey((k) => k + 1),
                 })
               }
               notify={notify}
@@ -164,7 +226,11 @@ export default function App() {
               }
               notify={notify}
               openImport={() =>
-                setModal({ title: "Import Pertanyaan Excel", type: "import" })
+                setModal({
+                  title: "Import Pertanyaan Excel",
+                  type: "import",
+                  instrumenId: 1,
+                })
               }
               openEdit={(name) =>
                 setModal({
@@ -185,6 +251,7 @@ export default function App() {
               type={page}
               role={role}
               notify={notify}
+              refreshKey={directoryRefreshKey}
               openModal={() =>
                 setModal({
                   title:
@@ -194,12 +261,18 @@ export default function App() {
                         ? "Tambah Pegawai"
                         : "Tambah Program Studi",
                   type: "directory",
+                  directoryType: page,
+                  onSuccess: () => setDirectoryRefreshKey((k) => k + 1),
                 })
               }
-              openEdit={(name) =>
+              openEdit={(item) =>
                 setModal({
-                  title: `Edit Data — ${name}`,
+                  title: `Edit Data — ${item.name}`,
                   type: "directory",
+                  directoryType: page,
+                  dosen: item.dosen,
+                  prodi: item.prodi,
+                  onSuccess: () => setDirectoryRefreshKey((k) => k + 1),
                 })
               }
             />
@@ -209,18 +282,28 @@ export default function App() {
             <UserManagementView
               role={role}
               notify={notify}
+              refreshKey={userRefreshKey}
               openModal={() =>
-                setModal({ title: "Buat Akun Baru", type: "user" })
+                setModal({
+                  title: "Buat Akun Baru",
+                  type: "user",
+                  onSuccess: () => setUserRefreshKey((k) => k + 1),
+                })
               }
-              openEdit={(name) =>
-                setModal({ title: `Edit Akun — ${name}`, type: "user" })
+              openEdit={(item) =>
+                setModal({
+                  title: `Edit Akun — ${item.username}`,
+                  type: "user",
+                  userItem: item,
+                  onSuccess: () => setUserRefreshKey((k) => k + 1),
+                })
               }
             />
           )}
 
           {page === "logs" && <ActivityLogsView notify={notify} />}
 
-          {page === "settings" && <SettingsView />}
+          {page === "settings" && <SettingsView notify={notify} />}
         </main>
       </div>
 

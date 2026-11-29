@@ -1,7 +1,10 @@
 import { FormEvent, useState } from "react";
 import { Role } from "../types";
-import { roles, campusPhoto } from "../data";
-import { Brand, Button, Icon } from "../components/common";
+import { roles } from "../data";
+import { Button, Icon } from "../components/common";
+
+const campusPhoto = "/senja.jpeg";
+const logoImg = "/logo_saintek.png";
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
@@ -44,6 +47,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       }
 
       localStorage.setItem("token", json.data.access_token);
+      localStorage.setItem("role", role);
       onLogin(role);
     } catch (err) {
       setError("Gagal terhubung ke server");
@@ -58,9 +62,14 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
         {/* visual block */}
         <div className="login-visual">
           <img src={campusPhoto} alt="Gedung kampus di bawah langit biru" />
+
           <div className="visual-overlay" />
           <div className="visual-content">
-            <Brand />
+            <img
+              src={logoImg}
+              alt="Logo FAST UHN"
+              style={{ height: "56px", objectFit: "contain" }}
+            />
             <div className="visual-copy">
               <p className="visual-description">
                 Data alumni yang akurat membantu kampus menciptakan masa depan
@@ -75,7 +84,11 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
           <form className="login-form" onSubmit={submit}>
             {/* logo mobile */}
             <div className="mobile-brand">
-              <Brand />
+              <img
+                src={logoImg}
+                alt="Logo FAST UHN"
+                style={{ height: "40px", objectFit: "contain" }}
+              />
             </div>
 
             {/* welcome icon + judul */}

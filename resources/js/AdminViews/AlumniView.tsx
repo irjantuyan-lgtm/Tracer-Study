@@ -87,6 +87,33 @@ export function AlumniView({
     }
   };
 
+  const handleEkspor = async () => {
+    const token = localStorage.getItem("token");
+    notify("Menyiapkan file PDF...");
+    try {
+      const res = await fetch("/api/alumni/cetak-akun", {
+        headers: {
+          Accept: "application/pdf, */*",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok) {
+        notify("Gagal mengunduh file");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Daftar_Akun_Alumni.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+      notify("File PDF berhasil diunduh");
+    } catch {
+      notify("Gagal terhubung ke server");
+    }
+  };
+
   const programOptions = useMemo(() => {
     const unique = new Set(
       alumniList
@@ -162,7 +189,7 @@ export function AlumniView({
           <Button
             variant="secondary"
             icon="download"
-            onClick={() => notify("Data alumni berhasil diekspor")}
+            onClick={handleEkspor}
           >
             Ekspor
           </Button>
