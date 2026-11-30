@@ -61,7 +61,7 @@ class AlumniManagementController extends Controller
                 'is_active' => true,
             ]);
 
-            $data = $request->all();
+            $data = $validator->validated();
             $data['user_id'] = $user->id;
             $data['email_kontak'] = $request->email;
 
@@ -113,12 +113,20 @@ class AlumniManagementController extends Controller
             'nama_lengkap' => 'string|max:150',
             'tahun_lulus' => 'integer',
             'email' => 'email|unique:users,username,' . $alumni->user_id, // Cek keunikan email di tabel users
+            'no_telepon' => 'nullable|string|max:20',
+            'status_alumni' => 'nullable|in:Aktif,Non-Aktif',
             'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048'
         ]);
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $data = $request->all();
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && isset($request->prodi_id)
+            && (int) $request->prodi_id !== (int) $user->prodi_id) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan alumni ke program studi lain'], 403);
+        }
+
+        $data = $validator->validated();
 
         // 3. Sinkronisasi Email: Jika Admin mengubah email, update juga username di tabel User
         if ($request->has('email')) {
@@ -182,8 +190,14 @@ class AlumniManagementController extends Controller
     // Fungsi untuk mencetak PDF Daftar Akun Alumni
     public function cetakAkunPdf()
     {
-        // Ambil semua data alumni beserta data user-nya
-        $alumnis = Alumni::with('user', 'programStudi')->get();
+        $query = Alumni::with('user', 'programStudi');
+        $user = Auth::user();
+
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
+            $query->where('prodi_id', $user->prodi_id);
+        }
+
+        $alumnis = $query->get();
 
         $data = [
             'judul' => 'Daftar Akun Login Tracer Study Alumni',
@@ -193,6 +207,8 @@ class AlumniManagementController extends Controller
 
         // Memanggil template tampilan PDF (file blade-nya akan kita buat nanti)
         $pdf = Pdf::loadView('laporan.akun_alumni_pdf', $data);
+
+        \App\Models\AuditLog::catat('Mengekspor daftar akun alumni', 'alumni', null);
 
         return $pdf->download('Daftar_Akun_Alumni.pdf');
     }
@@ -209,8 +225,14 @@ class AlumniManagementController extends Controller
         }
 
         try {
-            $import = new AlumniImport;
+            $user = Auth::user();
+            $prodiId = $user && $user->role && $user->role->nama_role === 'Admin Prodi'
+                ? (int) $user->prodi_id
+                : null;
+            $import = new AlumniImport($prodiId);
             Excel::import($import, $request->file('file_excel'));
+
+            \App\Models\AuditLog::catat('Import data alumni', 'alumni', null);
 
             return response()->json([
                 'status' => 'success',

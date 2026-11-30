@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AuditLog;
 
 class PasswordResetController extends Controller
 {
@@ -38,6 +39,8 @@ class PasswordResetController extends Controller
         $user->update([
             'password' => Hash::make($request->password_baru)
         ]);
+
+        AuditLog::catat('Mengubah password', 'users', $user->id);
 
         return response()->json([
             'status' => 'success',

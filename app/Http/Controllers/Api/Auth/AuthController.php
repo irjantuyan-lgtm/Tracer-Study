@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use App\Models\User;
+use App\Models\AuditLog;
 
 class AuthController extends Controller
 {
@@ -49,6 +50,7 @@ class AuthController extends Controller
 
         // Buat Token
         $token = $user->createToken('auth_token')->plainTextToken;
+        AuditLog::catat('Login berhasil', 'users', $user->id, $user->id);
 
         return response()->json([
             'status' => 'success',
@@ -64,6 +66,7 @@ class AuthController extends Controller
     // Fungsi untuk Logout
     public function logout(Request $request)
     {
+        AuditLog::catat('Logout', 'users', $request->user()->id);
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([

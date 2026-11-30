@@ -8,6 +8,7 @@ use App\Models\Alumni;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
+use App\Models\AuditLog;
 
 class ProfileController extends Controller
 {
@@ -63,6 +64,8 @@ class ProfileController extends Controller
         }
 
         $alumni->update($data);
+
+        AuditLog::catat('Memperbarui profil alumni', 'alumni', $alumni->id);
 
         return response()->json([
             'status' => 'success',

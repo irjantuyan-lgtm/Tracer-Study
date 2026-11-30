@@ -16,6 +16,10 @@ class AlumniImport implements ToModel, WithHeadingRow
     protected int $imported = 0;
     protected int $skipped = 0;
 
+    public function __construct(private readonly ?int $prodiId = null)
+    {
+    }
+
     public function getImportedCount(): int
     {
         return $this->imported;
@@ -33,6 +37,11 @@ class AlumniImport implements ToModel, WithHeadingRow
     */
     public function model(array $row)
     {
+        if ($this->prodiId !== null && (int) ($row['prodi_id'] ?? 0) !== $this->prodiId) {
+            $this->skipped++;
+            return null;
+        }
+
         // 1. Pengecekan Duplikat (Mencegah error jika data sudah pernah di-import)
         $userExists = User::where('username', $row['email'])->exists();
         $alumniExists = Alumni::where('nim', $row['nim'])->exists();
