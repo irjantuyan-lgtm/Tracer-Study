@@ -205,11 +205,11 @@ export function Modal({
               <Icon name="close" />
             </button>
           </div>
-          <div style={{ padding: "16px 24px", color: "var(--ink-700)" }}>
+          <div style={{ padding: "8px 0 16px", color: "var(--ink-700)" }}>
             {children}
           </div>
           {footer && (
-            <div className="modal-actions" style={{ marginTop: "8px" }}>
+            <div className="modal-actions">
               {footer}
             </div>
           )}
@@ -478,6 +478,7 @@ export function Modal({
             <Icon name="close" />
           </button>
         </div>
+        <div className="modal-body-scroll">
         {type === "import" ? (
           <div className="upload-box">
             <span>
@@ -864,6 +865,7 @@ export function Modal({
             </div>
           </>
         )}
+        </div>
         <div className="modal-actions">
           <Button variant="ghost" onClick={handleClose}>
             Batal
