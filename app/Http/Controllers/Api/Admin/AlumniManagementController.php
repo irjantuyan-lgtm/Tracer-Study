@@ -27,9 +27,22 @@ class AlumniManagementController extends Controller
             $query->where('prodi_id', $user->prodi_id);
         }
 
+        $alumnis = $query->get()->map(function ($a) {
+            if ($a->foto_profil) {
+                if (str_starts_with($a->foto_profil, '/storage/profil_alumni/')) {
+                    $a->foto_profil = str_replace('/storage/profil_alumni/', '/uploads/profil_alumni/', $a->foto_profil);
+                } elseif (str_starts_with($a->foto_profil, 'profil_alumni/')) {
+                    $a->foto_profil = '/uploads/' . $a->foto_profil;
+                } elseif (!str_starts_with($a->foto_profil, '/') && !str_starts_with($a->foto_profil, 'http')) {
+                    $a->foto_profil = '/uploads/profil_alumni/' . $a->foto_profil;
+                }
+            }
+            return $a;
+        });
+
         return response()->json([
             'status' => 'success',
-            'data' => $query->get(),
+            'data' => $alumnis,
         ], 200);
     }
 
@@ -69,8 +82,14 @@ class AlumniManagementController extends Controller
             $data['email_kontak'] = $request->email;
 
             if ($request->hasFile('foto_profil')) {
-                $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-                $data['foto_profil'] = $path;
+                $file = $request->file('foto_profil');
+                $dir = public_path('uploads/profil_alumni');
+                if (!file_exists($dir)) {
+                    mkdir($dir, 0755, true);
+                }
+                $filename = uniqid('alumni_', true) . '.' . $file->getClientOriginalExtension();
+                $file->move($dir, $filename);
+                $data['foto_profil'] = '/uploads/profil_alumni/' . $filename;
             }
 
             $alumni = Alumni::create($data);
@@ -143,8 +162,20 @@ class AlumniManagementController extends Controller
 
         // 4. Update foto jika ada upload baru
         if ($request->hasFile('foto_profil')) {
-            $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-            $data['foto_profil'] = $path;
+            if ($alumni->foto_profil) {
+                $oldPath = public_path(ltrim($alumni->foto_profil, '/'));
+                if (file_exists($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
+            $file = $request->file('foto_profil');
+            $dir = public_path('uploads/profil_alumni');
+            if (!file_exists($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = uniqid('alumni_', true) . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $data['foto_profil'] = '/uploads/profil_alumni/' . $filename;
         }
 
         $alumni->update($data);

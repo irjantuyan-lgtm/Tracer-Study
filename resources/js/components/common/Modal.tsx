@@ -713,6 +713,35 @@ export function Modal({
             </label>
             <label>
               Foto alumni
+              {isEdit && alumni?.foto_profil && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    margin: "6px 0",
+                  }}
+                >
+                  <img
+                    src={
+                      alumni.foto_profil.startsWith("/")
+                        ? alumni.foto_profil
+                        : `/${alumni.foto_profil}`
+                    }
+                    alt={alumni.nama_lengkap}
+                    style={{
+                      width: "36px",
+                      height: "36px",
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                    }}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                  <small style={{ color: "#64748b" }}>Foto profil aktif</small>
+                </div>
+              )}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/jpg"

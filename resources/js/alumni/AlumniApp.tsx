@@ -82,7 +82,9 @@ export function AlumniApp({
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${token}`,
+          "Cache-Control": "no-cache",
         },
+        cache: "no-store",
       });
       const json = await res.json();
       if (res.ok && json.status === "success" && json.data) {
@@ -97,6 +99,13 @@ export function AlumniApp({
   useEffect(() => {
     if (loggedIn) {
       fetchProfile();
+      const onFocus = () => fetchProfile();
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onFocus);
+      return () => {
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onFocus);
+      };
     }
   }, [loggedIn]);
 
