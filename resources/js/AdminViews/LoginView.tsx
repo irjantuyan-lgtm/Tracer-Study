@@ -4,7 +4,29 @@ import { roles } from "../data";
 import { Button, Icon } from "../components/common";
 
 const campusPhoto = "/senja.jpeg";
-const logoImg = "/logo_saintek.png";
+
+function LoginBrand() {
+  return (
+    <div className="login-brand">
+      <div className="login-brand-images">
+        <img
+          src="/logo_uhn.png"
+          alt="Logo Universitas HKBP Nommensen"
+          className="login-brand-uhn"
+        />
+        <img
+          src="/logo_saintek.png"
+          alt="Logo Fakultas Sains dan Teknologi"
+          className="login-brand-saintek"
+        />
+      </div>
+      <div className="login-brand-text">
+        <strong>FAST UHN</strong>
+        <small>Tracer Study</small>
+      </div>
+    </div>
+  );
+}
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
@@ -84,11 +106,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
           <div className="visual-overlay" />
           <div className="visual-content">
-            <img
-              src={logoImg}
-              alt="Logo FAST UHN"
-              style={{ height: "56px", objectFit: "contain" }}
-            />
+            <LoginBrand />
             <div className="visual-copy">
               <p className="visual-description">
                 Data alumni yang akurat membantu kampus menciptakan masa depan
@@ -103,11 +121,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
           <form className="login-form" onSubmit={submit}>
             {/* logo mobile */}
             <div className="mobile-brand">
-              <img
-                src={logoImg}
-                alt="Logo FAST UHN"
-                style={{ height: "40px", objectFit: "contain" }}
-              />
+              <LoginBrand />
             </div>
 
             {/* welcome icon + judul */}

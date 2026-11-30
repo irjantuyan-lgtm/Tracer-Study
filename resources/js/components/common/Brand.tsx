@@ -1,24 +1,24 @@
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`brand ${compact ? "brand-compact" : ""}`}>
-      <div className="uhn-mark" aria-hidden="true">
-        <b>UHN</b>
-        <span>1954</span>
+    <div className={`logo ${compact ? "logo--compact" : ""}`}>
+      <div className="logo-images">
+        <img
+          src="/logo_uhn.png"
+          alt="Logo Universitas HKBP Nommensen"
+          className="logo-img logo-uhn"
+        />
+        <img
+          src="/logo_saintek.png"
+          alt="Logo Fakultas Sains dan Teknologi"
+          className="logo-img logo-saintek"
+        />
       </div>
-      <div className="brand-divider" />
-      <div className="fast-lockup">
-        <div className="brand-mark" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+      {!compact && (
+        <div className="logo-text">
+          <strong>FAST UHN</strong>
+          <small>Tracer Study</small>
         </div>
-        {!compact && (
-          <div>
-            <strong>FAST</strong>
-            <small>Tracer Study</small>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

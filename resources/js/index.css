@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -58,93 +58,56 @@ button {
   flex: 0 0 auto;
 }
 
-.brand {
+.app-shell .sidebar-top .logo {
   display: flex;
   align-items: center;
   gap: 10px;
   color: white;
 }
 
-.fast-lockup {
+.app-shell .sidebar-top .logo-images {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
-.brand-divider {
-  width: 1px;
-  height: 39px;
-  background: rgba(255, 255, 255, .28);
-}
-
-.uhn-mark {
-  width: 43px;
-  height: 43px;
-  border: 1.5px solid rgba(255, 255, 255, .75);
-  border-radius: 50% 50% 45% 45%;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  line-height: 1;
-  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .08);
-}
-
-.uhn-mark b {
-  font-size: 12px;
-  letter-spacing: -.04em;
-}
-
-.uhn-mark span {
-  font-size: 5px;
-  letter-spacing: .12em;
-  margin-top: 3px;
-}
-
-.brand-mark {
-  width: 39px;
-  height: 42px;
-  position: relative;
-  transform: rotate(-8deg);
-}
-
-.brand-mark span {
-  position: absolute;
-  width: 10px;
-  border-radius: 12px 2px 12px 2px;
-  border: 3px solid currentColor;
-  border-top: 0;
-}
-
-.brand-mark span:nth-child(1) {
-  height: 28px;
-  left: 2px;
-  bottom: 2px;
-}
-
-.brand-mark span:nth-child(2) {
-  height: 38px;
-  left: 14px;
-  bottom: 1px;
-}
-
-.brand-mark span:nth-child(3) {
-  height: 25px;
-  left: 26px;
-  bottom: 4px;
-}
-
-.brand strong {
+.app-shell .sidebar-top .logo-img {
   display: block;
-  font-size: 20px;
-  letter-spacing: .08em;
-  line-height: 1.1;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .2));
 }
 
-.brand small {
+.app-shell .sidebar-top .logo-uhn {
+  width: auto;
+  height: 31px;
+  max-width: 33px;
+}
+
+.app-shell .sidebar-top .logo-saintek {
+  width: auto;
+  height: 35px;
+  max-width: 40px;
+}
+
+.app-shell .sidebar-top .logo-text strong {
   display: block;
+  color: white;
+  font-family: "Montserrat", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  line-height: 1.15;
+}
+
+.app-shell .sidebar-top .logo-text small {
+  display: block;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, .9);
   font-size: 10px;
-  opacity: .72;
-  margin-top: 4px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  opacity: .82;
 }
 
 .login-page {
@@ -200,14 +163,47 @@ button {
   color: white;
 }
 
-.visual-content>img {
-  height: 52px;
-  width: auto;
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: white;
+}
+
+.login-brand-images {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-brand-images img {
+  display: block;
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .28));
+}
+
+.login-brand-images .login-brand-saintek {
+  width: 82px;
+  height: 82px;
+}
+
+.login-brand-text strong {
+  display: block;
+  font-family: "Montserrat", sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.1;
+}
+
+.login-brand-text small {
+  display: block;
+  margin-top: 4px;
+  color: rgba(255, 255, 255, .88);
+  font-size: 13px;
+  letter-spacing: .04em;
 }
 
 .visual-copy {
@@ -524,57 +520,6 @@ textarea::placeholder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.app-shell .sidebar-top .logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: white;
-}
-
-.app-shell .sidebar-top .logo-images {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-shrink: 0;
-}
-
-.app-shell .sidebar-top .logo-img {
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .2));
-}
-
-.app-shell .sidebar-top .logo-uhn {
-  width: auto;
-  height: 31px;
-  max-width: 33px;
-}
-
-.app-shell .sidebar-top .logo-saintek {
-  width: auto;
-  height: 35px;
-  max-width: 40px;
-}
-
-.app-shell .sidebar-top .logo-text strong {
-  display: block;
-  color: white;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: .03em;
-  line-height: 1.15;
-}
-
-.app-shell .sidebar-top .logo-text small {
-  display: block;
-  margin-top: 1px;
-  color: rgba(255, 255, 255, .9);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: .04em;
-  opacity: .82;
 }
 
 .close-menu {
@@ -2003,6 +1948,32 @@ tbody tr:hover {
     background: var(--brand-900);
     margin: -45px -30px 40px;
     padding: 20px 28px;
+  }
+
+  .mobile-brand .login-brand {
+    gap: 12px;
+  }
+
+  .mobile-brand .login-brand-images {
+    gap: 8px;
+  }
+
+  .mobile-brand .login-brand-images img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .mobile-brand .login-brand-images .login-brand-saintek {
+    width: 65px;
+    height: 65px;
+  }
+
+  .mobile-brand .login-brand-text strong {
+    font-size: 20px;
+  }
+
+  .mobile-brand .login-brand-text small {
+    font-size: 11px;
   }
 
   .sidebar {
