@@ -163,6 +163,15 @@ class AlumniSeeder extends Seeder
                 'prodi_id' => $prodi->id,
                 'is_active' => true,
             ]);
+        } else {
+            $userCustom = User::create([
+                'username' => 'putrayasamd80@gmail.com',
+                'password' => Hash::make('123456'),
+                'role_id' => $alumniRole->id,
+                'prodi_id' => $prodi->id,
+                'is_active' => true,
+            ]);
+        }
 
             $alumniCustom = Alumni::firstOrCreate(
                 ['user_id' => $userCustom->id],
@@ -192,6 +201,5 @@ class AlumniSeeder extends Seeder
                     'jabatan' => 'Fullstack Developer',
                 ]
             );
-        }
     }
 }
