@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
 
@@ -12,6 +12,9 @@ export function AlumniProfileView({
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [accountStatus, setAccountStatus] = useState<"active" | "inactive">("active");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(alumni?.foto_profil || null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [formData, setFormData] = useState({
     nama: alumni?.nama_lengkap || "Alumni FAST",
@@ -73,6 +76,7 @@ export function AlumniProfileView({
         prodiLanjut: alumni.prodi_lanjut || "",
       });
       setAccountStatus(alumni.status_alumni === "Nonaktif" ? "inactive" : "active");
+      setPreviewPhoto(alumni.foto_profil || null);
     }
   }, [alumni]);
 
@@ -83,31 +87,58 @@ export function AlumniProfileView({
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
+  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPhotoFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setPreviewPhoto(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleToggleEdit = async () => {
     if (editing) {
       const token = localStorage.getItem("token");
       try {
+        const formDataPayload = new FormData();
+        formDataPayload.append("nama_lengkap", formData.nama);
+        formDataPayload.append("email_kontak", formData.email);
+        formDataPayload.append("no_telepon", formData.telepon);
+        formDataPayload.append("akun_linkedin", formData.linkedin);
+        formDataPayload.append("akun_ig", formData.instagram);
+        formDataPayload.append("akun_tiktok", formData.tiktok);
+        formDataPayload.append(
+          "is_lanjut_studi",
+          formData.lanjutStudi !== "Tidak" ? "1" : "0"
+        );
+        if (formData.institusiLanjut) {
+          formDataPayload.append(
+            "detail_lanjut_studi",
+            `${formData.institusiLanjut} - ${formData.prodiLanjut}`
+          );
+        }
+        if (photoFile) {
+          formDataPayload.append("foto_profil", photoFile);
+        }
+
         const res = await fetch("/api/alumni/profil-saya/update", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Accept: "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({
-            nama_lengkap: formData.nama,
-            email_kontak: formData.email,
-            no_telepon: formData.telepon,
-            akun_linkedin: formData.linkedin,
-            akun_ig: formData.instagram,
-            akun_tiktok: formData.tiktok,
-            is_lanjut_studi: formData.lanjutStudi !== "Tidak",
-            detail_lanjut_studi: formData.institusiLanjut
-              ? `${formData.institusiLanjut} - ${formData.prodiLanjut}`
-              : null,
-          }),
+          body: formDataPayload,
         });
+
+        const json = await res.json();
         if (res.ok) {
+          if (json.data) {
+            localStorage.setItem("alumni_data", JSON.stringify(json.data));
+          }
+          setPhotoFile(null);
           onUpdated?.();
         }
       } catch {
@@ -145,7 +176,45 @@ export function AlumniProfileView({
 
       <div className="profile-layout">
         <aside className="profile-summary card">
-          <div className="avatar avatar-xl">{getInitials(formData.nama)}</div>
+          <div className="avatar-container">
+            {previewPhoto ? (
+              <img
+                src={previewPhoto}
+                alt={formData.nama}
+                className="avatar avatar-xl"
+                style={{ objectFit: "cover" }}
+              />
+            ) : (
+              <div className="avatar avatar-xl">{getInitials(formData.nama)}</div>
+            )}
+            {editing && (
+              <button
+                type="button"
+                className="avatar-edit-overlay"
+                onClick={() => fileInputRef.current?.click()}
+                title="Pilih foto profil baru"
+                aria-label="Pilih foto profil baru"
+              >
+                <AlumniIcon name="edit" size={14} />
+              </button>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png, image/jpeg, image/jpg, image/webp"
+              style={{ display: "none" }}
+              onChange={handlePhotoChange}
+            />
+          </div>
+          {editing && (
+            <button
+              type="button"
+              className="photo-upload-btn"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <AlumniIcon name="edit" size={13} /> Ubah Foto Profil
+            </button>
+          )}
           <h2>{formData.nama}</h2>
           <p>Alumni · {formData.prodi} {formData.tahunLulus}</p>
           <span className="verified">

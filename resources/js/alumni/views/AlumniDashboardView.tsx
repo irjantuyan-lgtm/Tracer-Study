@@ -14,6 +14,13 @@ export function AlumniDashboardView({
     : "Alumni";
 
   const [sudahMengisi, setSudahMengisi] = useState(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
+  const [lastUpdatedTime, setLastUpdatedTime] = useState(() => {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${hours}.${minutes}`;
+  });
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -29,6 +36,10 @@ export function AlumniDashboardView({
         if (json.status === "success" && json.sudah_mengisi) {
           setSudahMengisi(true);
         }
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, "0");
+        const minutes = String(now.getMinutes()).padStart(2, "0");
+        setLastUpdatedTime(`${hours}.${minutes}`);
       })
       .catch(() => {});
   }, []);
@@ -90,7 +101,7 @@ export function AlumniDashboardView({
             <span className="eyebrow">RINGKASAN AKUN</span>
             <h2>Yang perlu kamu selesaikan</h2>
           </div>
-          <span className="updated">Diperbarui hari ini, 09.42</span>
+          <span className="updated">Diperbarui hari ini, {lastUpdatedTime}</span>
         </div>
         <div className="status-grid">
           <article
@@ -104,7 +115,15 @@ export function AlumniDashboardView({
             <div>
               <span>Kelengkapan profil</span>
               <strong className="text-green">100% lengkap</strong>
-              <p>Terakhir diperbarui 10 Okt</p>
+              <p>
+                Terakhir diperbarui{" "}
+                {alumni?.updated_at
+                  ? new Date(alumni.updated_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                    })
+                  : "Hari ini"}
+              </p>
             </div>
             <AlumniIcon name="check" size={18} />
           </article>
@@ -156,15 +175,69 @@ export function AlumniDashboardView({
         </div>
         <button
           type="button"
-          onClick={() =>
-            alert(
-              "Data tracer study dianalisis secara agregat untuk keperluan akreditasi kampus dan peningkatan mutu lulusan. Kerahasiaan data individual dijamin sepenuhnya."
-            )
-          }
+          onClick={() => setInfoModalOpen(true)}
         >
           Pelajari selengkapnya <AlumniIcon name="arrow" size={16} />
         </button>
       </section>
+
+      {infoModalOpen && (
+        <div
+          className="alumni-modal-scrim"
+          onClick={() => setInfoModalOpen(false)}
+        >
+          <div
+            className="alumni-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="alumni-modal-header">
+              <div className="alumni-modal-icon orange">
+                <AlumniIcon name="book" size={22} />
+              </div>
+              <button
+                type="button"
+                className="icon-button modal-close-btn"
+                onClick={() => setInfoModalOpen(false)}
+                aria-label="Tutup"
+              >
+                <AlumniIcon name="close" size={18} />
+              </button>
+            </div>
+            <h3>Mengapa Data Alumni Penting?</h3>
+            <div className="alumni-modal-body">
+              <p>
+                Tracer study merupakan langkah strategis Fakultas Sains dan Teknologi (FAST)
+                Universitas HKBP Nommensen untuk memetakan transisi alumni ke dunia kerja.
+              </p>
+              <ul className="alumni-modal-list">
+                <li>
+                  <strong>Pengembangan Kurikulum:</strong> Membantu program studi memperbarui
+                  mata kuliah dan kompetensi agar selaras dengan tuntutan industri mutakhir.
+                </li>
+                <li>
+                  <strong>Syarat Akreditasi Nasional:</strong> Data capaian lulusan menjadi
+                  indikator penilaian penting akreditasi universitas dan fakultas.
+                </li>
+                <li>
+                  <strong>Kerahasiaan Terjamin:</strong> Seluruh informasi dianalisis secara agregat
+                  dan data pribadi Anda dijaga kerahasiaannya dengan aman.
+                </li>
+              </ul>
+            </div>
+            <div className="alumni-modal-footer">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => setInfoModalOpen(false)}
+              >
+                Saya Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

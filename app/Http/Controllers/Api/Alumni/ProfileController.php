@@ -46,6 +46,10 @@ class ProfileController extends Controller
             $alumni->load(['programStudi', 'riwayatPekerjaan']);
         }
 
+        if ($alumni && $alumni->foto_profil && !str_starts_with($alumni->foto_profil, '/storage/') && !str_starts_with($alumni->foto_profil, 'http')) {
+            $alumni->foto_profil = '/storage/' . $alumni->foto_profil;
+        }
+
         return response()->json(['status' => 'success', 'data' => $alumni], 200);
     }
 
@@ -73,11 +77,11 @@ class ProfileController extends Controller
             'nama_lengkap' => 'nullable|string|max:150',
             'email_kontak' => 'nullable|email|max:100',
             'no_telepon' => 'nullable|string|max:20',
-            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'foto_profil' => 'nullable',
             'akun_ig' => 'nullable|string|max:100',
             'akun_tiktok' => 'nullable|string|max:100',
             'akun_linkedin' => 'nullable|string|max:150',
-            'is_lanjut_studi' => 'nullable|boolean',
+            'is_lanjut_studi' => 'nullable',
             'detail_lanjut_studi' => 'nullable|string'
         ]);
 
@@ -89,11 +93,12 @@ class ProfileController extends Controller
         if ($request->hasFile('foto_profil')) {
             // Hapus foto lama jika ada
             if ($alumni->foto_profil) {
-                Storage::disk('public')->delete($alumni->foto_profil);
+                $oldPath = str_replace('/storage/', '', $alumni->foto_profil);
+                Storage::disk('public')->delete($oldPath);
             }
             // Simpan foto baru
             $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-            $data['foto_profil'] = $path;
+            $data['foto_profil'] = '/storage/' . $path;
         }
 
         $alumni->update($data);

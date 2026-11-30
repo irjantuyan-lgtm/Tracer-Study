@@ -66,14 +66,22 @@ export function AlumniTopbar({
           )}
         </div>
         <div className="profile-chip">
-          <div className="avatar">{initials}</div>
+          {alumni?.foto_profil ? (
+            <img
+              src={alumni.foto_profil}
+              alt={name}
+              className="avatar"
+              style={{ objectFit: "cover" }}
+            />
+          ) : (
+            <div className="avatar">{initials}</div>
+          )}
           <div>
             <strong>{name}</strong>
             <span>
               <i className="account-dot" /> {status} · {year}
             </span>
           </div>
-          <AlumniIcon name="chevron" size={15} />
         </div>
       </div>
     </header>
