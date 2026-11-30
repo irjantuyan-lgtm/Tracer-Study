@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AlumniPage, AlumniNavItem } from "../types";
 import { AlumniIcon } from "./AlumniIcon";
 import { AlumniLogo } from "./AlumniLogo";
@@ -23,6 +24,8 @@ export function AlumniSidebar({
   setOpen: (value: boolean) => void;
   onLogout: () => void;
 }) {
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+
   return (
     <>
       {open && (
@@ -67,7 +70,7 @@ export function AlumniSidebar({
           <span>Tim kami siap membantu proses pengisianmu.</span>
           <button
             type="button"
-            onClick={() => alert("Pusat Bantuan FAST:\nEmail: helpdesk@tracer.uhn.ac.id\nWhatsApp: +62 812-3456-7890")}
+            onClick={() => setHelpModalOpen(true)}
           >
             Hubungi Admin
           </button>
@@ -77,6 +80,84 @@ export function AlumniSidebar({
           Logout
         </button>
       </aside>
+
+      {helpModalOpen && (
+        <div
+          className="help-modal-scrim"
+          onClick={() => setHelpModalOpen(false)}
+          aria-modal="true"
+          role="dialog"
+        >
+          <div
+            className="help-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="help-modal-header">
+              <div>
+                <span className="eyebrow">LAYANAN ALUMNI & MAHASISWA</span>
+                <h3>Pusat Bantuan FAST:</h3>
+                <p>Hubungi admin untuk kendala akun atau pengisian tracer study.</p>
+              </div>
+              <button
+                type="button"
+                className="help-modal-close"
+                onClick={() => setHelpModalOpen(false)}
+                aria-label="Tutup pop up"
+              >
+                <AlumniIcon name="close" size={16} />
+              </button>
+            </div>
+
+            <div className="help-channel-list">
+              {/* Pilihan WhatsApp - Bisa diinteraksikan */}
+              <a
+                href="https://wa.me/6281234567890?text=Halo%20Admin%20FAST%20UHN%2C%20saya%20alumni%20ingin%20bertanya%20terkait%20Tracer%20Study."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="help-channel-card active-channel"
+                title="Buka obrolan WhatsApp dengan Admin FAST"
+              >
+                <div className="channel-icon wa">
+                  <AlumniIcon name="phone" size={20} />
+                </div>
+                <div className="channel-info">
+                  <strong>WhatsApp Layanan FAST</strong>
+                  <span>+62 812-3456-7890</span>
+                </div>
+                <span className="channel-badge wa-badge">
+                  Chat WA <AlumniIcon name="arrow" size={12} />
+                </span>
+              </a>
+
+              {/* Pilihan Email - Hanya info (belum diinteraksikan sesuai permintaan) */}
+              <div
+                className="help-channel-card disabled-channel"
+                title="Saluran email saat ini hanya untuk informasi"
+              >
+                <div className="channel-icon mail">
+                  <AlumniIcon name="mail" size={20} />
+                </div>
+                <div className="channel-info">
+                  <strong>Email Resmi FAST</strong>
+                  <span>helpdesk@tracer.uhn.ac.id</span>
+                </div>
+                <span className="channel-badge disabled-badge">
+                  Hanya Info
+                </span>
+              </div>
+            </div>
+
+            <div className="help-modal-footer">
+              <button
+                type="button"
+                onClick={() => setHelpModalOpen(false)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

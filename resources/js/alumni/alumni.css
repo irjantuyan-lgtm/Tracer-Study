@@ -1678,4 +1678,205 @@
       padding: 36px 24px;
     }
   }
+
+  /* Help Center Pop-up Modal */
+  .help-modal-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 20, 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .help-modal-card {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 24px 26px;
+    box-shadow: 0 20px 45px rgba(20, 34, 30, 0.18);
+    text-align: left;
+    box-sizing: border-box;
+  }
+
+  .help-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .help-modal-header .eyebrow {
+    color: var(--orange);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    display: block;
+  }
+
+  .help-modal-header h3 {
+    margin: 4px 0 0;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--ink);
+    font-family: "Manrope", sans-serif;
+  }
+
+  .help-modal-header p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .help-modal-close {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: none;
+    background: var(--soft);
+    color: var(--muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+
+  .help-modal-close:hover {
+    background: #e6eae8;
+    color: var(--ink);
+  }
+
+  .help-channel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .help-channel-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    text-decoration: none;
+    color: inherit;
+    box-sizing: border-box;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+
+  .help-channel-card.active-channel {
+    background: #f7fdfb;
+    border: 1.5px solid #a3e0ce;
+    cursor: pointer;
+  }
+
+  .help-channel-card.active-channel:hover {
+    transform: translateY(-2px);
+    border-color: var(--green);
+    box-shadow: 0 6px 18px rgba(24, 134, 107, 0.15);
+  }
+
+  .help-channel-card.disabled-channel {
+    background: #fafbfa;
+    border: 1px solid var(--line);
+    cursor: default;
+    opacity: 0.88;
+  }
+
+  .channel-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .channel-icon.wa {
+    background: #e8f7f1;
+    color: #18866b;
+  }
+
+  .channel-icon.mail {
+    background: #eaf4f8;
+    color: var(--blue);
+  }
+
+  .channel-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .channel-info strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .channel-info span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .channel-badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .channel-badge.wa-badge {
+    background: #e8f7f1;
+    color: #18866b;
+  }
+
+  .channel-badge.disabled-badge {
+    background: #edf1ef;
+    color: #72807c;
+  }
+
+  .help-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .help-modal-footer button {
+    padding: 9px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .help-modal-footer button:hover {
+    background: #e6eae8;
+  }
 }
