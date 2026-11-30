@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             ProgramStudiSeeder::class,
             UserSeeder::class,
             AlumniSeeder::class,
+            PeriodeKuesionerSeeder::class,
         ]);
     }
 }

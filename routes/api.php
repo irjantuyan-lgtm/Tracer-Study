@@ -104,6 +104,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Pengisian Kuesioner Tracer Study
         Route::get('/alumni/kuesioner/soal', [KuesionerSubmissionController::class, 'getSoal']);
+        Route::get('/alumni/kuesioner/status', [KuesionerSubmissionController::class, 'getStatusPengisian']);
         Route::post('/alumni/kuesioner/submit', [KuesionerSubmissionController::class, 'submitJawaban']);
 
         // Pengajuan Revisi Kuesioner

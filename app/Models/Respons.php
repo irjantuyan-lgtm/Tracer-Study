@@ -30,6 +30,11 @@ class Respons extends Model
         return $this->hasMany(JawabanDetail::class, 'respons_id');
     }
 
+    public function jawabanDetails()
+    {
+        return $this->jawabanDetail();
+    }
+
     public function permohonanRevisi()
     {
         return $this->hasMany(PermohonanRevisi::class, 'respons_id');

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 
@@ -11,6 +12,26 @@ export function AlumniDashboardView({
   const firstName = alumni?.nama_lengkap
     ? alumni.nama_lengkap.trim().split(" ")[0]
     : "Alumni";
+
+  const [sudahMengisi, setSudahMengisi] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    fetch("/api/alumni/kuesioner/status", {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.status === "success" && json.sudah_mengisi) {
+          setSudahMengisi(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="page-content">
@@ -57,7 +78,8 @@ export function AlumniDashboardView({
             className="primary-button"
             onClick={() => navigate("questionnaire")}
           >
-            Mulai Kuesioner <AlumniIcon name="arrow" size={18} />
+            {sudahMengisi ? "Lihat Jawaban Kuesioner" : "Mulai Kuesioner"}{" "}
+            <AlumniIcon name="arrow" size={18} />
           </button>
         </div>
       </section>
@@ -91,15 +113,17 @@ export function AlumniDashboardView({
             style={{ cursor: "pointer" }}
             onClick={() => navigate("questionnaire")}
           >
-            <div className="card-icon red">
-              <AlumniIcon name="clipboard" />
+            <div className={`card-icon ${sudahMengisi ? "green" : "red"}`}>
+              <AlumniIcon name={sudahMengisi ? "check" : "clipboard"} />
             </div>
             <div>
               <span>Status kuesioner</span>
-              <strong className="text-red">Belum diisi</strong>
+              <strong className={sudahMengisi ? "text-green" : "text-red"}>
+                {sudahMengisi ? "Sudah diisi" : "Belum diisi"}
+              </strong>
               <p>Data periode 2024–2025</p>
             </div>
-            <AlumniIcon name="chevron" size={18} />
+            <AlumniIcon name={sudahMengisi ? "check" : "chevron"} size={18} />
           </article>
           <article
             className="status-card"
