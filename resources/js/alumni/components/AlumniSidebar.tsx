@@ -111,7 +111,7 @@ export function AlumniSidebar({
             <div className="help-channel-list">
               {/* Pilihan WhatsApp - Bisa diinteraksikan */}
               <a
-                href="https://wa.me/6281234567890?text=Halo%20Admin%20FAST%20UHN%2C%20saya%20alumni%20ingin%20bertanya%20terkait%20Tracer%20Study."
+                href="https://wa.me/6283870807947?text=Halo%20Admin%20FAST%20UHN%2C%20saya%20alumni%20ingin%20bertanya%20terkait%20Tracer%20Study."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="help-channel-card active-channel"
@@ -122,7 +122,7 @@ export function AlumniSidebar({
                 </div>
                 <div className="channel-info">
                   <strong>WhatsApp Layanan FAST</strong>
-                  <span>+62 812-3456-7890</span>
+                  <span>+62 838-7080-7947</span>
                 </div>
                 <span className="channel-badge wa-badge">
                   Chat WA <AlumniIcon name="arrow" size={12} />
