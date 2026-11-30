@@ -1,6 +1,7 @@
 import { Page, Role } from "../../types";
 import { nav } from "../../data";
 import { Icon, Brand } from "../common";
+import { AlumniLogo } from "../../alumni/components/AlumniLogo";
 
 export function visibleNav(role: Role) {
   if (role === "super") return nav;
@@ -57,7 +58,11 @@ export function Sidebar({
       />
       <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
         <div className="sidebar-top">
-          <Brand />
+          {role === "faculty" || role === "program" ? (
+            <AlumniLogo />
+          ) : (
+            <Brand />
+          )}
           <button className="close-menu" onClick={close}>
             <Icon name="close" />
           </button>
