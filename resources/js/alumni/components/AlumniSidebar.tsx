@@ -56,7 +56,6 @@ export function AlumniSidebar({
             >
               <AlumniIcon name={item.icon} size={19} />
               <span>{item.label}</span>
-              {item.id === "questionnaire" && <i />}
             </button>
           ))}
         </nav>
