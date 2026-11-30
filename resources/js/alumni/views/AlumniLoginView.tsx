@@ -42,6 +42,7 @@ export function AlumniLoginView({
 
       localStorage.setItem("token", json.data.access_token);
       localStorage.setItem("role", "alumni");
+      localStorage.setItem("portal", "alumni");
       if (json.data.user?.alumni) {
         localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
       }

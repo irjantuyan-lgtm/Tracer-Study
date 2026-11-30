@@ -183,6 +183,7 @@ export function AlumniProfileView({
                 alt={formData.nama}
                 className="avatar avatar-xl"
                 style={{ objectFit: "cover" }}
+                onError={() => setPreviewPhoto(null)}
               />
             ) : (
               <div className="avatar avatar-xl">{getInitials(formData.nama)}</div>

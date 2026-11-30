@@ -63,6 +63,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
       localStorage.setItem("token", json.data.access_token);
       localStorage.setItem("role", role);
+      localStorage.setItem("portal", role === "alumni" ? "alumni" : "admin");
       if (json.data.user?.alumni) {
         localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
       }

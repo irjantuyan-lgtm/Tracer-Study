@@ -46,8 +46,10 @@ class ProfileController extends Controller
             $alumni->load(['programStudi', 'riwayatPekerjaan']);
         }
 
-        if ($alumni && $alumni->foto_profil && !str_starts_with($alumni->foto_profil, '/storage/') && !str_starts_with($alumni->foto_profil, 'http')) {
-            $alumni->foto_profil = '/storage/' . $alumni->foto_profil;
+        if ($alumni && $alumni->foto_profil) {
+            if (str_starts_with($alumni->foto_profil, '/storage/profil_alumni/')) {
+                $alumni->foto_profil = str_replace('/storage/profil_alumni/', '/uploads/profil_alumni/', $alumni->foto_profil);
+            }
         }
 
         return response()->json(['status' => 'success', 'data' => $alumni], 200);
@@ -89,19 +91,28 @@ class ProfileController extends Controller
 
         $data = $request->except(['foto_profil']);
 
-        // Logika Ganti Foto Profil
+        // Logika Ganti Foto Profil langsung ke public/uploads/profil_alumni
         if ($request->hasFile('foto_profil')) {
             // Hapus foto lama jika ada
             if ($alumni->foto_profil) {
-                $oldPath = str_replace('/storage/', '', $alumni->foto_profil);
-                Storage::disk('public')->delete($oldPath);
+                $oldPath = public_path(ltrim($alumni->foto_profil, '/'));
+                if (file_exists($oldPath)) {
+                    @unlink($oldPath);
+                }
             }
-            // Simpan foto baru
-            $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-            $data['foto_profil'] = '/storage/' . $path;
+
+            $file = $request->file('foto_profil');
+            $dir = public_path('uploads/profil_alumni');
+            if (!file_exists($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = uniqid('alumni_', true) . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $data['foto_profil'] = '/uploads/profil_alumni/' . $filename;
         }
 
         $alumni->update($data);
+        $alumni->load(['programStudi', 'riwayatPekerjaan']);
 
         AuditLog::catat('Memperbarui profil alumni', 'alumni', $alumni->id);
 

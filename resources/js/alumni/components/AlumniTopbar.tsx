@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlumniIcon } from "./AlumniIcon";
 import { AlumniData } from "../types";
 
@@ -12,6 +12,11 @@ export function AlumniTopbar({
   alumni?: AlumniData | null;
 }) {
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [alumni?.foto_profil]);
 
   const getInitials = (name?: string) => {
     if (!name) return "AL";
@@ -66,12 +71,13 @@ export function AlumniTopbar({
           )}
         </div>
         <div className="profile-chip">
-          {alumni?.foto_profil ? (
+          {alumni?.foto_profil && !imgError ? (
             <img
               src={alumni.foto_profil}
               alt={name}
               className="avatar"
               style={{ objectFit: "cover" }}
+              onError={() => setImgError(true)}
             />
           ) : (
             <div className="avatar">{initials}</div>
