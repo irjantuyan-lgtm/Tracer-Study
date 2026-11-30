@@ -59,7 +59,7 @@ class AlumniManagementController extends Controller
 
             $user = User::create([
                 'username' => $request->email,
-                'password' => Hash::make($request->nim),
+                'password' => Hash::make($request->password ?? '123456'),
                 'role_id' => $roleAlumni->id,
                 'is_active' => true,
             ]);

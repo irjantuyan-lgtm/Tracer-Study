@@ -20,7 +20,30 @@ class ProfileController extends Controller
         $alumni = Alumni::where('user_id', $user->id)->with(['programStudi', 'riwayatPekerjaan'])->first();
 
         if (!$alumni) {
-            return response()->json(['status' => 'error', 'message' => 'Data profil alumni tidak ditemukan'], 404);
+            $alumni = Alumni::where('email_kontak', $user->username)
+                ->orWhere('nim', $user->username)
+                ->first();
+            if ($alumni) {
+                $alumni->user_id = $user->id;
+                $alumni->save();
+                $alumni->load(['programStudi', 'riwayatPekerjaan']);
+            }
+        }
+
+        if (!$alumni) {
+            $defaultProdi = \App\Models\ProgramStudi::first();
+            $alumni = Alumni::create([
+                'user_id' => $user->id,
+                'prodi_id' => $defaultProdi?->id ?? 1,
+                'nim' => '421' . str_pad($user->id, 5, '0', STR_PAD_LEFT),
+                'nama_lengkap' => ucwords(str_replace(['.', '_', '-'], ' ', explode('@', $user->username)[0])),
+                'tahun_masuk' => (int) date('Y') - 4,
+                'tahun_lulus' => (int) date('Y'),
+                'email_kontak' => filter_var($user->username, FILTER_VALIDATE_EMAIL) ? $user->username : null,
+                'status_alumni' => 'Aktif',
+                'is_lanjut_studi' => false,
+            ]);
+            $alumni->load(['programStudi', 'riwayatPekerjaan']);
         }
 
         return response()->json(['status' => 'success', 'data' => $alumni], 200);
@@ -31,6 +54,16 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
         $alumni = Alumni::where('user_id', $user->id)->first();
+
+        if (!$alumni) {
+            $alumni = Alumni::where('email_kontak', $user->username)
+                ->orWhere('nim', $user->username)
+                ->first();
+            if ($alumni) {
+                $alumni->user_id = $user->id;
+                $alumni->save();
+            }
+        }
 
         if (!$alumni) {
             return response()->json(['status' => 'error', 'message' => 'Data profil alumni tidak ditemukan'], 404);

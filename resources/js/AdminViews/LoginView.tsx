@@ -15,13 +15,28 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const handleRoleSelect = (selectedRole: Role) => {
+    setRole(selectedRole);
+    if (selectedRole === "alumni") {
+      if (loginId === "superadmin") {
+        setLoginId("putrayasamd80@gmail.com");
+      }
+      setPassword("123456");
+    } else if (selectedRole === "super") {
+      if (
+        loginId === "putrayasamd80@gmail.com" ||
+        loginId === "dewa.aditya@email.com" ||
+        loginId === "42100001" ||
+        loginId === "42100002"
+      ) {
+        setLoginId("superadmin");
+      }
+      setPassword("password123");
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-
-    if (role === "alumni") {
-      onLogin("alumni");
-      return;
-    }
 
     try {
       setLoading(true);
@@ -42,12 +57,15 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       const json = await response.json();
 
       if (!response.ok) {
-        setError(json.message || "Username atau password salah");
+        setError(json.message || "Username/NIM atau password salah");
         return;
       }
 
       localStorage.setItem("token", json.data.access_token);
       localStorage.setItem("role", role);
+      if (json.data.user?.alumni) {
+        localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
+      }
       onLogin(role);
     } catch (err) {
       setError("Gagal terhubung ke server");
@@ -138,7 +156,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                     type="button"
                     key={item}
                     className={role === item ? "active" : ""}
-                    onClick={() => setRole(item)}
+                    onClick={() => handleRoleSelect(item)}
                   >
                     <b>{roles[item].short}</b>
                     <span>{roles[item].label}</span>

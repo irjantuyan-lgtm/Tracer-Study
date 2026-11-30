@@ -9,13 +9,48 @@ export function AlumniLoginView({
   onLogin: () => void;
   onSwitchToAdmin?: () => void;
 }) {
-  const [identifier, setIdentifier] = useState("dewa.aditya@email.com");
-  const [password, setPassword] = useState("password123");
+  const [identifier, setIdentifier] = useState("putrayasamd80@gmail.com");
+  const [password, setPassword] = useState("123456");
   const [remember, setRemember] = useState(true);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    onLogin();
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          login_id: identifier,
+          password: password,
+        }),
+      });
+
+      const json = await response.json();
+
+      if (!response.ok) {
+        setError(json.message || "Email/NIM atau kata sandi salah");
+        return;
+      }
+
+      localStorage.setItem("token", json.data.access_token);
+      localStorage.setItem("role", "alumni");
+      if (json.data.user?.alumni) {
+        localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
+      }
+      onLogin();
+    } catch (err) {
+      setError("Gagal terhubung ke server backend");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -79,8 +114,19 @@ export function AlumniLoginView({
               Lupa kata sandi?
             </button>
           </div>
-          <button className="primary-button login-button" type="submit">
-            Masuk ke portal <AlumniIcon name="arrow" size={18} />
+          {error && (
+            <div style={{ color: "var(--red)", fontSize: "12px", marginBottom: "14px", fontWeight: "500" }}>
+              {error}
+            </div>
+          )}
+          <button className="primary-button login-button" type="submit" disabled={loading}>
+            {loading ? (
+              "Memverifikasi..."
+            ) : (
+              <>
+                Masuk ke portal <AlumniIcon name="arrow" size={18} />
+              </>
+            )}
           </button>
           <small>
             Belum memiliki akun?{" "}

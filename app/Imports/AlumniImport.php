@@ -60,7 +60,7 @@ class AlumniImport implements ToModel, WithHeadingRow
 
             $user = User::create([
                 'username'  => $row['email'],
-                'password'  => Hash::make($row['nim']),
+                'password'  => Hash::make($row['password'] ?? '123456'),
                 'role_id'   => $roleAlumni->id,
                 'is_active' => true,
             ]);

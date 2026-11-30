@@ -1,18 +1,24 @@
-import { AlumniPage } from "../types";
+import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 
 export function AlumniDashboardView({
   navigate,
+  alumni,
 }: {
   navigate: (page: AlumniPage) => void;
+  alumni?: AlumniData | null;
 }) {
+  const firstName = alumni?.nama_lengkap
+    ? alumni.nama_lengkap.trim().split(" ")[0]
+    : "Alumni";
+
   return (
     <div className="page-content">
       <section className="welcome">
         <div>
           <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
           <h1>
-            Halo, Dewa! <span>Senang melihatmu.</span>
+            Halo, {firstName}! <span>Senang melihatmu.</span>
           </h1>
           <p>
             Kontribusimu membantu kampus memahami perjalanan alumni dan

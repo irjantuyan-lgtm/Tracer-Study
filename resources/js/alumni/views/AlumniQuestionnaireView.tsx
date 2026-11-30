@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
+import { AlumniData } from "../types";
 
-export function AlumniQuestionnaireView() {
+export function AlumniQuestionnaireView({
+  alumni,
+}: {
+  alumni?: AlumniData | null;
+}) {
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
   const [answers, setAnswers] = useState({
@@ -85,27 +90,30 @@ export function AlumniQuestionnaireView() {
           <div className="form-grid">
             <label className="full">
               Nama lengkap
-              <input value="Dewa Gedhe Putra Aditya" readOnly />
+              <input value={alumni?.nama_lengkap || ""} readOnly />
             </label>
             <label>
               NIM
-              <input value="42100001" readOnly />
+              <input value={alumni?.nim || ""} readOnly />
             </label>
             <label>
               Tahun lulus
-              <input value="2024" readOnly />
+              <input value={alumni?.tahun_lulus ? String(alumni.tahun_lulus) : ""} readOnly />
             </label>
             <label>
               Program studi
-              <select defaultValue="Informatika">
-                <option>Informatika</option>
-                <option>Sistem Informasi</option>
-                <option>Teknik Elektro</option>
-              </select>
+              <input
+                value={
+                  typeof alumni?.program_studi === "string"
+                    ? alumni.program_studi
+                    : alumni?.program_studi?.nama_prodi || "Informatika"
+                }
+                readOnly
+              />
             </label>
             <label>
               Nomor WhatsApp
-              <input defaultValue="0812 3456 7890" />
+              <input defaultValue={alumni?.no_telepon || "083870807947"} />
             </label>
             <div className="locked-note full">
               <AlumniIcon name="info" size={17} /> Data akademik dikunci. Hubungi

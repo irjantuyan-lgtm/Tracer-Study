@@ -1,39 +1,118 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
+import { AlumniData } from "../types";
 
-export function AlumniProfileView() {
+export function AlumniProfileView({
+  alumni,
+  onUpdated,
+}: {
+  alumni?: AlumniData | null;
+  onUpdated?: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [accountStatus, setAccountStatus] = useState<"active" | "inactive">("active");
 
   const [formData, setFormData] = useState({
-    nama: "Dewa Gedhe Putra Aditya",
-    email: "dewa.aditya@email.com",
-    telepon: "0812 3456 7890",
-    domisili: "Denpasar, Bali",
-    nim: "42100001",
-    prodi: "Informatika",
-    tahunMasuk: "2020",
-    tahunLulus: "2024",
-    job1Instansi: "PT Nusantara Digital",
-    job1Status: "Swasta",
-    job1Jabatan: "Frontend Developer",
+    nama: alumni?.nama_lengkap || "Alumni FAST",
+    email: alumni?.email_kontak || "",
+    telepon: alumni?.no_telepon || "",
+    domisili: alumni?.domisili || "Medan, Sumatera Utara",
+    nim: alumni?.nim || "",
+    prodi:
+      typeof alumni?.program_studi === "string"
+        ? alumni.program_studi
+        : alumni?.program_studi?.nama_prodi || "Informatika",
+    tahunMasuk: String(alumni?.tahun_masuk || 2020),
+    tahunLulus: String(alumni?.tahun_lulus || 2024),
+    job1Instansi: alumni?.riwayat_pekerjaan?.[0]?.nama_instansi_perusahaan || "",
+    job1Status: alumni?.riwayat_pekerjaan?.[0]?.status_pekerjaan || "Swasta",
+    job1Jabatan: alumni?.riwayat_pekerjaan?.[0]?.jabatan || "",
     job1Mulai: "2024-08",
-    job2Instansi: "Studio Kreasi Bali",
-    job2Status: "Wiraswasta",
-    job2Jabatan: "Web Designer",
+    job2Instansi: alumni?.riwayat_pekerjaan?.[1]?.nama_instansi_perusahaan || "",
+    job2Status: alumni?.riwayat_pekerjaan?.[1]?.status_pekerjaan || "Wiraswasta",
+    job2Jabatan: alumni?.riwayat_pekerjaan?.[1]?.jabatan || "",
     job2Periode: "Jan 2024 – Jul 2024",
-    linkedin: "linkedin.com/in/dewaaditya",
-    instagram: "@dewaaditya",
-    tiktok: "@dewa.belajar",
-    twitter: "@dewaaditya_",
-    lanjutStudi: "Tidak",
+    linkedin: alumni?.akun_linkedin || "",
+    instagram: alumni?.akun_ig || "",
+    tiktok: alumni?.akun_tiktok || "",
+    twitter: alumni?.akun_twitter || "",
+    lanjutStudi: alumni?.is_lanjut_studi ? "Ya, sedang menempuh" : "Tidak",
     institusiLanjut: "",
     prodiLanjut: "",
   });
 
-  const handleToggleEdit = () => {
+  useEffect(() => {
+    if (alumni) {
+      setFormData({
+        nama: alumni.nama_lengkap || "",
+        email: alumni.email_kontak || "",
+        telepon: alumni.no_telepon || "",
+        domisili: alumni.domisili || "Medan, Sumatera Utara",
+        nim: alumni.nim || "",
+        prodi:
+          typeof alumni.program_studi === "string"
+            ? alumni.program_studi
+            : alumni.program_studi?.nama_prodi || "Informatika",
+        tahunMasuk: String(alumni.tahun_masuk || 2020),
+        tahunLulus: String(alumni.tahun_lulus || 2024),
+        job1Instansi: alumni.riwayat_pekerjaan?.[0]?.nama_instansi_perusahaan || "",
+        job1Status: alumni.riwayat_pekerjaan?.[0]?.status_pekerjaan || "Swasta",
+        job1Jabatan: alumni.riwayat_pekerjaan?.[0]?.jabatan || "",
+        job1Mulai: "2024-08",
+        job2Instansi: alumni.riwayat_pekerjaan?.[1]?.nama_instansi_perusahaan || "",
+        job2Status: alumni.riwayat_pekerjaan?.[1]?.status_pekerjaan || "Wiraswasta",
+        job2Jabatan: alumni.riwayat_pekerjaan?.[1]?.jabatan || "",
+        job2Periode: "Jan 2024 – Jul 2024",
+        linkedin: alumni.akun_linkedin || "",
+        instagram: alumni.akun_ig || "",
+        tiktok: alumni.akun_tiktok || "",
+        twitter: alumni.akun_twitter || "",
+        lanjutStudi: alumni.is_lanjut_studi ? "Ya, sedang menempuh" : "Tidak",
+        institusiLanjut: alumni.institusi_lanjut || "",
+        prodiLanjut: alumni.prodi_lanjut || "",
+      });
+      setAccountStatus(alumni.status_alumni === "Nonaktif" ? "inactive" : "active");
+    }
+  }, [alumni]);
+
+  const getInitials = (name?: string) => {
+    if (!name) return "AL";
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const handleToggleEdit = async () => {
     if (editing) {
+      const token = localStorage.getItem("token");
+      try {
+        const res = await fetch("/api/alumni/profil-saya/update", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            nama_lengkap: formData.nama,
+            email_kontak: formData.email,
+            no_telepon: formData.telepon,
+            akun_linkedin: formData.linkedin,
+            akun_ig: formData.instagram,
+            akun_tiktok: formData.tiktok,
+            is_lanjut_studi: formData.lanjutStudi !== "Tidak",
+            detail_lanjut_studi: formData.institusiLanjut
+              ? `${formData.institusiLanjut} - ${formData.prodiLanjut}`
+              : null,
+          }),
+        });
+        if (res.ok) {
+          onUpdated?.();
+        }
+      } catch {
+        // Fallback
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
     }
@@ -66,7 +145,7 @@ export function AlumniProfileView() {
 
       <div className="profile-layout">
         <aside className="profile-summary card">
-          <div className="avatar avatar-xl">DA</div>
+          <div className="avatar avatar-xl">{getInitials(formData.nama)}</div>
           <h2>{formData.nama}</h2>
           <p>Alumni · {formData.prodi} {formData.tahunLulus}</p>
           <span className="verified">

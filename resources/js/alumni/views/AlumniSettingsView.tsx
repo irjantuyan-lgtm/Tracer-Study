@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
+import { AlumniData } from "../types";
 
-export function AlumniSettingsView() {
+export function AlumniSettingsView({
+  alumni,
+}: {
+  alumni?: AlumniData | null;
+}) {
   const [email, setEmail] = useState(true);
   const [reminder, setReminder] = useState(true);
   const [toast, setToast] = useState("");

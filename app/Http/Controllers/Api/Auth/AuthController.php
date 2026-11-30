@@ -27,13 +27,23 @@ class AuthController extends Controller
         $loginId = $request->login_id;
 
         // 1. Cari user berdasarkan username di tabel users
-        $user = User::where('username', $loginId)->with('role')->first();
+        $user = User::where('username', $loginId)->with(['role', 'alumni.programStudi', 'alumni.riwayatPekerjaan'])->first();
 
-        // 2. Jika tidak ketemu di users, cari berdasarkan NIM di tabel alumni
+        // 2. Jika tidak ketemu di users, cari berdasarkan NIM atau Email di tabel alumni
         if (!$user) {
             $user = User::whereHas('alumni', function($query) use ($loginId) {
-                $query->where('nim', $loginId);
-            })->with('role')->first();
+                $query->where('nim', $loginId)
+                      ->orWhere('email_kontak', $loginId);
+            })->with(['role', 'alumni.programStudi', 'alumni.riwayatPekerjaan'])->first();
+        }
+
+        // 3. Jika loginId berupa prefix (misal: ketik 'putrayasa' untuk akun 'putrayasamd80@gmail.com')
+        if (!$user) {
+            $user = User::where('username', 'LIKE', $loginId . '%')
+                ->orWhereHas('alumni', function($query) use ($loginId) {
+                    $query->where('email_kontak', 'LIKE', $loginId . '%')
+                          ->orWhere('nama_lengkap', 'LIKE', '%' . $loginId . '%');
+                })->with(['role', 'alumni.programStudi', 'alumni.riwayatPekerjaan'])->first();
         }
 
         // Jika tetap tidak ketemu, atau password salah
@@ -46,6 +56,31 @@ class AuthController extends Controller
 
         if (!$user->is_active) {
             return response()->json(['status' => 'error', 'message' => 'Akun dinonaktifkan.'], 403);
+        }
+
+        // Pastikan relasi alumni tersambung untuk akun role Alumni
+        if ($user->role && $user->role->nama_role === 'Alumni' && !$user->alumni) {
+            $alumni = \App\Models\Alumni::where('email_kontak', $user->username)
+                ->orWhere('nim', $user->username)
+                ->first();
+            if ($alumni) {
+                $alumni->user_id = $user->id;
+                $alumni->save();
+            } else {
+                $defaultProdi = \App\Models\ProgramStudi::first();
+                $alumni = \App\Models\Alumni::create([
+                    'user_id' => $user->id,
+                    'prodi_id' => $defaultProdi?->id ?? 1,
+                    'nim' => '421' . str_pad($user->id, 5, '0', STR_PAD_LEFT),
+                    'nama_lengkap' => ucwords(str_replace(['.', '_', '-'], ' ', explode('@', $user->username)[0])),
+                    'tahun_masuk' => (int) date('Y') - 4,
+                    'tahun_lulus' => (int) date('Y'),
+                    'email_kontak' => filter_var($user->username, FILTER_VALIDATE_EMAIL) ? $user->username : null,
+                    'status_alumni' => 'Aktif',
+                    'is_lanjut_studi' => false,
+                ]);
+            }
+            $user->load(['role', 'alumni.programStudi', 'alumni.riwayatPekerjaan']);
         }
 
         // Buat Token

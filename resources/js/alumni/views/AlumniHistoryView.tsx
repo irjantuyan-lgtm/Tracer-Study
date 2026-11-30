@@ -1,10 +1,12 @@
-import { AlumniPage } from "../types";
+import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 
 export function AlumniHistoryView({
   navigate,
+  alumni,
 }: {
   navigate: (page: AlumniPage) => void;
+  alumni?: AlumniData | null;
 }) {
   return (
     <div className="page-content">
@@ -43,11 +45,16 @@ export function AlumniHistoryView({
           </div>
           <button
             className="secondary-button"
-            onClick={() =>
+            onClick={() => {
+              const company =
+                alumni?.riwayat_pekerjaan?.[0]?.nama_instansi_perusahaan ||
+                "PT Teknologi Digital";
               alert(
-                "Ringkasan Jawaban Periode 2023–2024:\n• Aktivitas: Bekerja penuh waktu (PT Nusantara Digital)\n• Waktu tunggu: 2 bulan\n• Kesesuaian studi: Sangat sesuai\nStatus: Terverifikasi oleh Admin Prodi"
-              )
-            }
+                `Ringkasan Jawaban Periode 2023–2024:\n• Alumni: ${
+                  alumni?.nama_lengkap || "Alumni FAST"
+                }\n• Aktivitas: Bekerja penuh waktu (${company})\n• Waktu tunggu: 2 bulan\n• Kesesuaian studi: Sangat sesuai\nStatus: Terverifikasi oleh Admin Prodi`
+              );
+            }}
           >
             Lihat ringkasan
           </button>

@@ -45,7 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/ubah-password', [PasswordResetController::class, 'ubahPassword']);
     Route::get('/user', function (Request $request) {
-        return $request->user()->load(['role', 'programStudi', 'dosen', 'alumni']);
+        return $request->user()->load(['role', 'programStudi', 'dosen', 'alumni.programStudi', 'alumni.riwayatPekerjaan']);
     });
 
 
