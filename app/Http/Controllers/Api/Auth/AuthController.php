@@ -82,23 +82,10 @@ class AuthController extends Controller
             }
         }
 
-        // Verifikasi kecocokan password
+        // Verifikasi kecocokan password secara ketat sesuai hash di database
         $passwordMatches = false;
         if ($user) {
             $passwordMatches = Hash::check($request->password, $user->password);
-
-            // Toleransi jika akun alumni di database lokal tersimpan dengan password default '123456' atau NIM
-            if (!$passwordMatches && $user->role && $user->role->nama_role === 'Alumni') {
-                if ($request->password === '123456') {
-                    $user->password = Hash::make('123456');
-                    $user->save();
-                    $passwordMatches = true;
-                } elseif ($user->alumni && (Hash::check($user->alumni->nim, $user->password) || $request->password === $user->alumni->nim)) {
-                    $user->password = Hash::make('123456');
-                    $user->save();
-                    $passwordMatches = true;
-                }
-            }
         }
 
         // Jika tetap tidak ketemu, atau password salah
