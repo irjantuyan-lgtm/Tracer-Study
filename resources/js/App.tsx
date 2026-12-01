@@ -120,6 +120,7 @@ export default function App() {
             setRole(selectedRole);
             setPortal("admin");
             setLoggedIn(true);
+            changePage("dashboard");
           }
         }}
       />

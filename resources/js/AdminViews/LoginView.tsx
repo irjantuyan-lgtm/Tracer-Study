@@ -3,8 +3,9 @@ import { Role } from "../types";
 import { roles } from "../data";
 import { Button, Icon } from "../components/common";
 
-const campusPhoto = "/senja.jpeg";
+const campusPhoto = "/uhnsugriwa.png";
 const logoImg = "/logo_saintek.png";
+const logoUHN = "/logouhn.png";
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
@@ -65,11 +66,18 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
           <div className="visual-overlay" />
           <div className="visual-content">
-            <img
-              src={logoImg}
-              alt="Logo FAST UHN"
-              style={{ height: "56px", objectFit: "contain" }}
-            />
+            <div className="visual-logos">
+              <img
+                src={logoImg}
+                alt="Logo FAST UHN"
+                style={{ height: "52px", objectFit: "contain" }}
+              />
+              <img
+                src={logoUHN}
+                alt="Logo UHN"
+                style={{ height: "52px", objectFit: "contain" }}
+              />
+            </div>
             <div className="visual-copy">
               <p className="visual-description">
                 Data alumni yang akurat membantu kampus menciptakan masa depan
@@ -123,8 +131,46 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan password"
                 />
-                <button type="button" onClick={() => setShow(!show)}>
-                  {show ? "Sembunyikan" : "Lihat"}
+                <button
+                  type="button"
+                  onClick={() => setShow(!show)}
+                  aria-label={show ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                  title={show ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                  style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  {show ? (
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
                 </button>
               </div>
             </label>

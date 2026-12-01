@@ -183,6 +183,8 @@ button {
 }
 
 .visual-overlay {
+  z-index: 1;
+  pointer-events: none;
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgba(28, 16, 8, 0.45) 0%, rgba(28, 16, 8, 0.2) 50%, rgba(20, 10, 4, 0.88) 100%);
@@ -190,7 +192,7 @@ button {
 
 .visual-content {
   position: relative;
-  z-index: 1;
+  z-index: 10;
   height: 100%;
   padding: 2.5rem;
   display: flex;
@@ -200,7 +202,14 @@ button {
   color: white;
 }
 
-.visual-content>img {
+.visual-logos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.visual-content>img,
+.visual-logos>img {
   height: 52px;
   width: auto;
   background: rgba(255, 255, 255, 0.14);
@@ -447,8 +456,8 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 700;
   transition: transform .18s, box-shadow .18s, background .18s;
 }
 
@@ -508,11 +517,12 @@ textarea::placeholder {
 }
 
 .sidebar {
-  width: 238px;
+  width: 256px;
   position: fixed;
   inset: 0 auto 0 0;
-  background: linear-gradient(180deg, #7b2705, #9d3604 54%, #6d2105);
-  padding: 25px 16px 18px;
+  background: linear-gradient(180deg, #742404 0%, #8f3004 52%, #5c1b04 100%);
+  border-right: 1px solid rgba(255, 255, 255, .08);
+  padding: 24px 16px 18px;
   color: white;
   z-index: 30;
   display: flex;
@@ -520,7 +530,7 @@ textarea::placeholder {
 }
 
 .sidebar-top {
-  padding: 0 11px 35px;
+  padding: 0 10px 28px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -536,7 +546,7 @@ textarea::placeholder {
 .nav-label {
   margin: 0 13px 9px;
   color: rgba(255, 255, 255, .43);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: .14em;
 }
@@ -563,29 +573,31 @@ textarea::placeholder {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   border: 0;
-  border-radius: 9px;
-  padding: 10px 13px;
+  border-radius: 12px;
+  padding: 11px 14px;
   background: transparent;
-  color: rgba(255, 255, 255, .7);
-  font-size: 10px;
+  color: rgba(255, 255, 255, .78);
+  font-size: 14px;
   font-weight: 600;
   text-align: left;
-  transition: .18s;
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
 .sidebar nav button:hover,
 .sidebar-bottom>button:hover {
   color: white;
-  background: rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .1);
+  transform: translateX(2px);
 }
 
 .sidebar nav button.active,
 .sidebar-bottom>button.active {
   color: white;
-  background: linear-gradient(135deg, #f48028, #ec6415);
-  box-shadow: 0 7px 18px rgba(62, 14, 0, .2);
+  font-weight: 700;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  box-shadow: 0 8px 20px rgba(234, 88, 12, .35), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 
 .sidebar-bottom>.sidebar-logout {
@@ -629,19 +641,19 @@ textarea::placeholder {
 }
 
 .support-card strong {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .support-card small {
-  color: rgba(255, 255, 255, .55);
-  font-size: 8px;
+  color: rgba(255, 255, 255, .65);
+  font-size: 11px;
   margin-top: 2px;
 }
 
 .version {
   text-align: center;
-  color: rgba(255, 255, 255, .35);
-  font-size: 8px;
+  color: rgba(255, 255, 255, .42);
+  font-size: 11px;
 }
 
 .sidebar-backdrop {
@@ -649,19 +661,19 @@ textarea::placeholder {
 }
 
 .app-main {
-  margin-left: 238px;
+  margin-left: 256px;
   min-height: 100vh;
 }
 
 .topbar {
   height: 76px;
-  background: rgba(255, 255, 255, .92);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, .88);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 32px;
+  padding: 0 36px;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -670,17 +682,19 @@ textarea::placeholder {
 .header-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .header-title p {
   color: var(--ink-500);
-  font-size: 9px;
-  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 2px;
 }
 
 .header-title strong {
-  font-size: 14px;
+  font-size: 19px;
+  letter-spacing: -.02em;
 }
 
 .menu-button {
@@ -725,15 +739,15 @@ textarea::placeholder {
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   background: linear-gradient(135deg, var(--brand-100), #f6c29b);
   color: var(--brand-800);
-  border-radius: 10px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .profile strong,
@@ -742,19 +756,20 @@ textarea::placeholder {
 }
 
 .profile strong {
-  font-size: 10px;
+  font-size: 13.5px;
 }
 
 .profile small {
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: 11.5px;
   margin-top: 2px;
 }
 
 .content {
-  max-width: 1380px;
-  margin: auto;
-  padding: 32px;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 24px 28px;
 }
 
 .hero-heading,
@@ -767,7 +782,7 @@ textarea::placeholder {
 }
 
 .eyebrow {
-  font-size: 8px !important;
+  font-size: 11px !important;
   line-height: 1.2 !important;
   letter-spacing: .15em;
   color: var(--brand-600) !important;
@@ -782,8 +797,8 @@ textarea::placeholder {
 .hero-heading h1,
 .page-intro h1 {
   margin: 0;
-  font-size: 26px;
-  letter-spacing: -.035em;
+  font-size: 28px;
+  letter-spacing: -.03em;
   line-height: 1.2;
 }
 
@@ -791,7 +806,7 @@ textarea::placeholder {
 .page-intro>div>p:last-child {
   color: var(--ink-500);
   margin: 8px 0 0;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .date-pill {
@@ -808,13 +823,13 @@ textarea::placeholder {
 }
 
 .date-pill span {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--ink-500);
   margin-bottom: 3px;
 }
 
 .date-pill strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .stats-grid {
@@ -876,18 +891,18 @@ textarea::placeholder {
 
 .stat-card p {
   color: var(--ink-500);
-  font-size: 9px;
+  font-size: 13px;
   margin-bottom: 3px;
 }
 
 .stat-card strong {
-  font-size: 18px;
+  font-size: 26px;
   letter-spacing: -.03em;
 }
 
 .stat-card small {
   color: var(--ink-500);
-  font-size: 7px;
+  font-size: 12px;
   margin-top: 4px;
 }
 
@@ -922,12 +937,12 @@ textarea::placeholder {
 
 .panel-head h2 {
   margin: 0;
-  font-size: 12px;
+  font-size: 17px;
 }
 
 .panel-head p {
   margin: 5px 0 0;
-  font-size: 8px;
+  font-size: 13px;
   color: var(--ink-500);
 }
 
@@ -935,7 +950,7 @@ textarea::placeholder {
   border: 0;
   background: none;
   color: var(--brand-600);
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -986,9 +1001,9 @@ textarea::placeholder {
 }
 
 .bar-track.grouped {
-  width: min(34px, 85%);
+  width: min(64px, 85%);
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: flex-end;
 }
 
@@ -1008,7 +1023,8 @@ textarea::placeholder {
 }
 
 .bar-item small {
-  font-size: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink-500);
 }
 
@@ -1017,8 +1033,8 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   color: var(--ink-500);
-  font-size: 8px;
-  padding-top: 11px;
+  font-size: 12.5px;
+  padding-top: 12px;
 }
 
 .chart-summary strong {
@@ -1094,7 +1110,7 @@ textarea::placeholder {
 }
 
 .donut small {
-  font-size: 8px;
+  font-size: 12px;
   color: var(--ink-500);
 }
 
@@ -1107,10 +1123,10 @@ textarea::placeholder {
 .legend-list span {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: 13px;
 }
 
 .legend-list i {
@@ -1171,12 +1187,12 @@ textarea::placeholder {
 }
 
 .activity-list p {
-  font-size: 9px;
+  font-size: 13.5px;
   color: var(--ink-700);
 }
 
 .activity-list p small {
-  font-size: 7px;
+  font-size: 12px;
   color: var(--ink-500);
   margin-top: 3px;
 }
@@ -1186,9 +1202,9 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   width: max-content;
-  padding: 5px 8px;
+  padding: 5px 10px;
   border-radius: 20px;
-  font-size: 7px;
+  font-size: 11.5px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1214,8 +1230,8 @@ textarea::placeholder {
 }
 
 .badge.large {
-  padding: 7px 12px;
-  font-size: 9px;
+  padding: 7px 14px;
+  font-size: 12.5px;
 }
 
 .table-panel {
@@ -1247,14 +1263,14 @@ textarea::placeholder {
 .search-field input {
   width: 100%;
   padding: 10px 12px 10px 38px;
-  font-size: 9px;
+  font-size: 13.5px;
 }
 
 .toolbar select,
 .filter-strip select {
-  min-width: 140px;
-  padding: 10px 28px 10px 11px;
-  font-size: 9px;
+  min-width: 150px;
+  padding: 10px 28px 10px 12px;
+  font-size: 13.5px;
 }
 
 .table-scroll {
@@ -1268,10 +1284,10 @@ table {
 }
 
 th {
-  padding: 11px 16px;
+  padding: 13px 16px;
   color: var(--ink-500);
   background: #fbfaf9;
-  font-size: 7px;
+  font-size: 11.5px;
   letter-spacing: .05em;
   text-transform: uppercase;
   text-align: left;
@@ -1279,9 +1295,9 @@ th {
 }
 
 td {
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-top: 1px solid var(--line);
-  font-size: 9px;
+  font-size: 13.5px;
   color: var(--ink-700);
 }
 
@@ -1301,14 +1317,14 @@ tbody tr:hover {
 
 .name-cell>span,
 .name-cell>img {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   background: var(--brand-100);
   color: var(--brand-700);
-  border-radius: 9px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 800;
   object-fit: cover;
 }
@@ -1341,9 +1357,9 @@ tbody tr:hover {
 }
 
 .status-actions select {
-  min-width: 86px;
-  padding: 6px 22px 6px 8px;
-  font-size: 8px;
+  min-width: 105px;
+  padding: 6px 22px 6px 10px;
+  font-size: 12.5px;
 }
 
 .pagination {
@@ -1356,7 +1372,7 @@ tbody tr:hover {
 }
 
 .pagination p {
-  font-size: 8px;
+  font-size: 13px;
   color: var(--ink-500);
 }
 
@@ -1367,13 +1383,13 @@ tbody tr:hover {
 }
 
 .pagination button {
-  min-width: 28px;
-  height: 28px;
+  min-width: 32px;
+  height: 32px;
   border: 1px solid var(--line);
   background: white;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: 13px;
 }
 
 .pagination button.current {
@@ -1393,7 +1409,7 @@ tbody tr:hover {
   padding: 0;
   text-align: left;
   color: var(--ink-950);
-  font-size: 9px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -1404,7 +1420,7 @@ tbody tr:hover {
 .questionnaire-link small {
   display: block;
   color: var(--ink-500);
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 400;
   margin-top: 4px;
 }
@@ -1418,7 +1434,7 @@ tbody tr:hover {
   background: transparent;
   color: var(--ink-500);
   padding: 0;
-  font-size: 9px;
+  font-size: 13px;
 }
 
 .detail-back button:hover {
@@ -1438,7 +1454,7 @@ tbody tr:hover {
   background: transparent;
   color: var(--ink-500);
   padding: 0 3px 12px;
-  font-size: 9px;
+  font-size: 13.5px;
   font-weight: 700;
   position: relative;
 }
@@ -1466,7 +1482,7 @@ tbody tr:hover {
 }
 
 .type-pill {
-  font-size: 7px;
+  font-size: 11.5px;
   background: #f2f3f3;
   color: var(--ink-700);
   padding: 5px 7px;
@@ -1509,13 +1525,13 @@ tbody tr:hover {
 }
 
 .empty-state h2 {
-  font-size: 15px;
+  font-size: 18px;
   margin: 15px 0 5px;
 }
 
 .empty-state p {
   color: var(--ink-500);
-  font-size: 9px;
+  font-size: 13.5px;
   margin: 0 0 17px;
 }
 
@@ -1538,7 +1554,7 @@ tbody tr:hover {
 .filter-strip label {
   display: grid;
   gap: 6px;
-  font-size: 7px;
+  font-size: 12px;
   color: var(--ink-500);
   font-weight: 700;
 }
@@ -1547,7 +1563,7 @@ tbody tr:hover {
   margin-left: auto;
   align-self: center;
   color: var(--ink-500);
-  font-size: 7px;
+  font-size: 12px;
 }
 
 .report-stats {
@@ -1580,7 +1596,7 @@ tbody tr:hover {
 }
 
 .big-bars span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -1600,7 +1616,7 @@ tbody tr:hover {
 
 .big-bars small {
   color: var(--ink-500);
-  font-size: 7px;
+  font-size: 11.5px;
   margin-bottom: 7px;
 }
 
@@ -1678,13 +1694,13 @@ tbody tr:hover {
 }
 
 .settings-card h2 {
-  font-size: 13px;
+  font-size: 17px;
   margin: 20px 0 7px;
 }
 
 .settings-card p {
   color: var(--ink-500);
-  font-size: 9px;
+  font-size: 13.5px;
   line-height: 1.7;
   min-height: 32px;
   margin: 0 0 18px;
@@ -1713,13 +1729,13 @@ tbody tr:hover {
 }
 
 .hierarchy-banner strong {
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .hierarchy-banner p {
   margin: 4px 0 0;
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: 12.5px;
 }
 
 .modal-backdrop {
@@ -1781,7 +1797,7 @@ tbody tr:hover {
 .modal select,
 .modal textarea {
   width: 100%;
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .modal textarea {
@@ -1812,18 +1828,18 @@ tbody tr:hover {
 }
 
 .upload-box strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .upload-box p {
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: 12.5px;
   margin: 5px 0 14px;
 }
 
 .upload-box input {
   width: 100%;
-  font-size: 9px;
+  font-size: 13px;
   background: white;
 }
 
@@ -1831,7 +1847,7 @@ tbody tr:hover {
   border: 0;
   background: transparent;
   color: var(--brand-600);
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 700;
   margin-top: 10px;
 }
@@ -1858,7 +1874,7 @@ tbody tr:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 10px;
+  font-size: 13.5px;
   transform: translateY(80px);
   opacity: 0;
   transition: .28s;
