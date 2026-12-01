@@ -3,6 +3,7 @@ import {
   AlumniApiItem,
   DosenApiItem,
   PeriodeApiItem,
+  PertanyaanApiItem,
   ProdiApiItem,
   Role,
   UserApiItem,
@@ -23,6 +24,7 @@ export interface ModalProps {
   dosen?: DosenApiItem;
   prodi?: ProdiApiItem;
   userItem?: UserApiItem;
+  pertanyaan?: PertanyaanApiItem;
   directoryType?: "lecturers" | "employees" | "programs";
   instrumenId?: number;
   onSuccess?: () => void;
@@ -44,6 +46,7 @@ export function Modal({
   dosen,
   prodi,
   userItem,
+  pertanyaan,
   directoryType,
   instrumenId,
   onSuccess,
@@ -82,6 +85,11 @@ export function Modal({
   const [instrumenSnapshotId, setInstrumenSnapshotId] = useState(
     periode?.instrumen_snapshot_id ? String(periode.instrumen_snapshot_id) : "1",
   );
+  const [questionText, setQuestionText] = useState(pertanyaan?.teks_pertanyaan || "");
+  const [questionType, setQuestionType] = useState(pertanyaan?.tipe_jawaban || "pilihan_ganda");
+  const [questionRequired, setQuestionRequired] = useState(pertanyaan?.is_wajib ?? true);
+  const [questionOrder, setQuestionOrder] = useState(pertanyaan?.urutan ? String(pertanyaan.urutan) : "1");
+  const [questionOptions, setQuestionOptions] = useState(pertanyaan?.pilihan_jawaban?.join("\n") || "");
 
   // Directory (Dosen / Prodi) state
   const [dirName, setDirName] = useState("");
@@ -152,6 +160,14 @@ export function Modal({
       setUserPassword("");
     }
 
+    if (type === "question") {
+      setQuestionText(pertanyaan?.teks_pertanyaan || "");
+      setQuestionType(pertanyaan?.tipe_jawaban || "pilihan_ganda");
+      setQuestionRequired(pertanyaan?.is_wajib ?? true);
+      setQuestionOrder(pertanyaan?.urutan ? String(pertanyaan.urutan) : "1");
+      setQuestionOptions(pertanyaan?.pilihan_jawaban?.join("\n") || "");
+    }
+
     if (type === "import") {
       setImportFile(null);
     }
@@ -181,7 +197,7 @@ export function Modal({
       }
     })
     .catch(() => { });
-}, [type, alumni, periode, dosen, prodi, userItem, directoryType]);
+  }, [type, alumni, periode, dosen, prodi, userItem, pertanyaan, directoryType]);
 
 if (isOpen !== undefined && !isOpen) {
   return null;
@@ -201,20 +217,9 @@ if (children) {
             <p className="eyebrow">KONFIRMASI</p>
             <h2>{title}</h2>
           </div>
-<<<<<<< HEAD
           <button type="button" onClick={handleClose}>
             <Icon name="close" />
           </button>
-=======
-          <div style={{ padding: "8px 0 16px", color: "var(--ink-700)" }}>
-            {children}
-          </div>
-          {footer && (
-            <div className="modal-actions">
-              {footer}
-            </div>
-          )}
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
         </div>
         <div style={{ padding: "16px 24px", color: "var(--ink-700)" }}>
           {children}
@@ -420,6 +425,46 @@ const submit = async (e: FormEvent) => {
     return;
   }
 
+  if (type === "question") {
+    if (!instrumenId) {
+      setFormError("Pilih instrumen kuesioner terlebih dahulu.");
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError("");
+    try {
+      const isUpdate = Boolean(isEdit && pertanyaan);
+      const response = await fetch(
+        isUpdate ? `/api/pertanyaan/${pertanyaan!.id}` : `/api/kuesioner/${instrumenId}/pertanyaan`,
+        {
+          method: isUpdate ? "PUT" : "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            teks_pertanyaan: questionText,
+            tipe_jawaban: questionType,
+            pilihan_jawaban: questionOptions.split("\n").map((value) => value.trim()).filter(Boolean),
+            is_wajib: questionRequired,
+            urutan: Number(questionOrder),
+          }),
+        },
+      );
+      const json = await response.json();
+      if (!response.ok) {
+        setFormError(extractError(json, "Gagal menyimpan pertanyaan."));
+        return;
+      }
+      onSuccess?.();
+      notify?.(json.message || "Pertanyaan berhasil disimpan.");
+      handleClose();
+    } catch {
+      setFormError("Gagal terhubung ke server.");
+    } finally {
+      setSubmitting(false);
+    }
+    return;
+  }
+
   // ── Tipe lain (question detail) ────────────────────────────────
   if (type !== "alumni") {
     handleClose();
@@ -492,6 +537,7 @@ return (
           <Icon name="close" />
         </button>
       </div>
+      <div className="modal-body-scroll">
       {type === "import" ? (
         <div className="upload-box">
           <span>
@@ -518,7 +564,6 @@ return (
             Unduh template Excel
           </button>
         </div>
-<<<<<<< HEAD
       ) : type === "user" ? (
         <>
           {formError && (
@@ -528,16 +573,6 @@ return (
           )}
           <label>
             Username (Email / NIM / Username)
-=======
-        <div className="modal-body-scroll">
-        {type === "import" ? (
-          <div className="upload-box">
-            <span>
-              <Icon name="upload" size={24} />
-            </span>
-            <strong>Pilih file Excel</strong>
-            <p>Format .xlsx atau .xls, maksimal 10 MB</p>
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
             <input
               required
               value={username}
@@ -848,78 +883,7 @@ return (
               </select>
             </label>
             <label>
-<<<<<<< HEAD
               ID Instrumen Template
-=======
-              Foto alumni
-              {isEdit && alumni?.foto_profil && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    margin: "6px 0",
-                  }}
-                >
-                  <img
-                    src={
-                      alumni.foto_profil.startsWith("/")
-                        ? alumni.foto_profil
-                        : `/${alumni.foto_profil}`
-                    }
-                    alt={alumni.nama_lengkap}
-                    style={{
-                      width: "36px",
-                      height: "36px",
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                    }}
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                  <small style={{ color: "#64748b" }}>Foto profil aktif</small>
-                </div>
-              )}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/jpg"
-                onChange={(e) => setFotoProfil(e.target.files?.[0] || null)}
-              />
-            </label>
-          </>
-        ) : type === "question" ? (
-          <>
-            <label>
-              Jenis pertanyaan
-              <select>
-                <option>Pilihan Ganda</option>
-                <option>Isian Singkat</option>
-                <option>Skala</option>
-              </select>
-            </label>
-            <label>
-              Pertanyaan
-              <textarea
-                required
-                placeholder="Tuliskan pertanyaan..."
-                autoFocus
-              />
-            </label>
-            <label className="check-label">
-              <input type="checkbox" defaultChecked /> Wajib diisi oleh alumni
-            </label>
-          </>
-        ) : (
-          <>
-            {formError && (
-              <p style={{ color: "#dc2626", fontSize: "0.9rem", marginBottom: "8px" }}>
-                {formError}
-              </p>
-            )}
-            <label>
-              Nama periode / kuesioner
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
               <input
                 required
                 type="number"
@@ -928,10 +892,10 @@ return (
                 onChange={(e) => setInstrumenSnapshotId(e.target.value)}
               />
             </label>
-<<<<<<< HEAD
-          </div>
-        </>
-      )}
+            </div>
+          </>
+        )}
+        </div>
       <div className="modal-actions">
         <Button variant="ghost" onClick={handleClose}>
           Batal
@@ -949,100 +913,4 @@ return (
     </form>
   </div>
 );
-=======
-            <div className="field-row">
-              <label>
-                Tahun periode
-                <input
-                  required
-                  type="number"
-                  value={tahunPeriode}
-                  onChange={(e) => setTahunPeriode(e.target.value)}
-                  placeholder="2025"
-                />
-              </label>
-              <label>
-                Status
-                <select
-                  value={periodeStatus}
-                  onChange={(e) => setPeriodeStatus(e.target.value)}
-                >
-                  <option value="Draft">Draft</option>
-                  <option value="Aktif">Aktif</option>
-                  <option value="Ditutup">Ditutup</option>
-                  <option value="Diarsipkan">Diarsipkan</option>
-                </select>
-              </label>
-            </div>
-            <div className="field-row">
-              <label>
-                Tanggal mulai
-                <input
-                  required
-                  type="date"
-                  value={tanggalMulai}
-                  onChange={(e) => setTanggalMulai(e.target.value)}
-                />
-              </label>
-              <label>
-                Tanggal selesai
-                <input
-                  required
-                  type="date"
-                  value={tanggalSelesai}
-                  onChange={(e) => setTanggalSelesai(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="field-row">
-              <label>
-                Program studi
-                <select
-                  required
-                  value={prodiId}
-                  onChange={(e) => setProdiId(e.target.value)}
-                >
-                  {prodiList.length === 0 ? (
-                    <option value="">Memuat program studi...</option>
-                  ) : (
-                    prodiList.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nama_prodi}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </label>
-              <label>
-                ID Instrumen Template
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  value={instrumenSnapshotId}
-                  onChange={(e) => setInstrumenSnapshotId(e.target.value)}
-                />
-              </label>
-            </div>
-          </>
-        )}
-        </div>
-        <div className="modal-actions">
-          <Button variant="ghost" onClick={handleClose}>
-            Batal
-          </Button>
-          <Button type="submit">
-            {submitting
-              ? "Menyimpan..."
-              : type === "import"
-                ? "Import Excel"
-                : isEdit
-                  ? "Simpan Perubahan"
-                  : "Simpan Data"}
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
 }

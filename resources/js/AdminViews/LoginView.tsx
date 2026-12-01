@@ -3,20 +3,15 @@ import { Role } from "../types";
 import { roles } from "../data";
 import { Button, Icon } from "../components/common";
 
-<<<<<<< HEAD
 const campusPhoto = "/uhnsugriwa.png";
-const logoImg = "/logo_saintek.png";
-const logoUHN = "/logouhn.png";
-=======
-const campusPhoto = "/senja.jpeg";
 
 function LoginBrand() {
   return (
     <div className="login-brand">
       <div className="login-brand-images">
         <img
-          src="/logo_uhn.png"
-          alt="Logo Universitas HKBP Nommensen"
+          src="/logouhn.png"
+          alt="Logo Universitas Hindu Negeri I Gusti Bagus Sugriwa"
           className="login-brand-uhn"
         />
         <img
@@ -32,7 +27,6 @@ function LoginBrand() {
     </div>
   );
 }
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
@@ -112,22 +106,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
           <div className="visual-overlay" />
           <div className="visual-content">
-<<<<<<< HEAD
-            <div className="visual-logos">
-              <img
-                src={logoImg}
-                alt="Logo FAST UHN"
-                style={{ height: "52px", objectFit: "contain" }}
-              />
-              <img
-                src={logoUHN}
-                alt="Logo UHN"
-                style={{ height: "52px", objectFit: "contain" }}
-              />
-            </div>
-=======
             <LoginBrand />
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
             <div className="visual-copy">
               <p className="visual-description">
                 Data alumni yang akurat membantu kampus menciptakan masa depan

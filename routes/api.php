@@ -75,6 +75,10 @@ Route::middleware('auth:sanctum')->group(function () {
         // Catatan: Route tambah riwayat pekerjaan via admin sudah dihapus karena menyebabkan error sesuai hasil audit
 
         // --- Kuesioner & Manajemen Periode ---
+        Route::get('/kuesioner/{instrumen_id}/pertanyaan', [KuesionerController::class, 'index']);
+        Route::post('/kuesioner/{instrumen_id}/pertanyaan', [KuesionerController::class, 'store']);
+        Route::put('/pertanyaan/{pertanyaan_id}', [KuesionerController::class, 'update']);
+        Route::delete('/pertanyaan/{pertanyaan_id}', [KuesionerController::class, 'destroy']);
         Route::post('/kuesioner/{instrumen_id}/import-soal', [KuesionerController::class, 'importSoalExcel']);
         Route::apiResource('periode', PeriodeTracerController::class);
         Route::post('/periode/{periode_id}/ubah-status', [PeriodeTracerController::class, 'ubahStatus']);

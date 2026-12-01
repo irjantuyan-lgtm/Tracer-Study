@@ -8,8 +8,6 @@ use App\Models\PeriodeTracer;
 use App\Models\Respons;
 use App\Models\JawabanDetail;
 use App\Models\Pertanyaan;
-use App\Models\InstrumenTemplate;
-use App\Models\ProgramStudi;
 use App\Models\Alumni;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,88 +16,13 @@ use Exception;
 
 class KuesionerSubmissionController extends Controller
 {
-    // Helper untuk memastikan periode aktif dan soal default tersedia
-    private function ensureActivePeriod(): PeriodeTracer
+    private function activePeriodFor(Alumni $alumni): ?PeriodeTracer
     {
-        $periode = PeriodeTracer::where('status', 'Aktif')->first();
-        if ($periode) {
-            return $periode;
-        }
-
-        $prodi = ProgramStudi::where('kode_prodi', 'IF')->first() ?? ProgramStudi::first();
-        if (!$prodi) {
-            $prodi = ProgramStudi::create([
-                'kode_prodi' => 'IF',
-                'nama_prodi' => 'Informatika',
-                'jenjang' => 'S1'
-            ]);
-        }
-
-        $instrumen = InstrumenTemplate::firstOrCreate(
-            ['nama_template' => 'Instrumen Standar Tracer Study FAST'],
-            [
-                'tipe_pemilik' => 'Snapshot',
-                'prodi_id' => $prodi->id,
-            ]
-        );
-
-        $pertanyaans = [
-            [
-                'urutan' => 1,
-                'teks_pertanyaan' => 'Apa aktivitas utamamu saat ini?',
-                'tipe_jawaban' => 'pilihan_ganda',
-                'pilihan_jawaban' => json_encode(['Bekerja penuh waktu', 'Bekerja paruh waktu', 'Wiraswasta', 'Melanjutkan pendidikan', 'Mencari pekerjaan']),
-                'is_wajib' => true,
-            ],
-            [
-                'urutan' => 2,
-                'teks_pertanyaan' => 'Berapa lama waktu tunggu hingga mendapatkan pekerjaan pertama?',
-                'tipe_jawaban' => 'pilihan_ganda',
-                'pilihan_jawaban' => json_encode(['Kurang dari 3 bulan', '3–6 bulan', 'Lebih dari 6 bulan', 'Belum bekerja']),
-                'is_wajib' => true,
-            ],
-            [
-                'urutan' => 3,
-                'teks_pertanyaan' => 'Seberapa relevan bidang studi dengan pekerjaanmu saat ini?',
-                'tipe_jawaban' => 'pilihan_ganda',
-                'pilihan_jawaban' => json_encode(['Sangat relevan', 'Cukup relevan', 'Kurang relevan', 'Tidak relevan']),
-                'is_wajib' => true,
-            ],
-            [
-                'urutan' => 4,
-                'teks_pertanyaan' => 'Saran untuk pengembangan kurikulum',
-                'tipe_jawaban' => 'isian_singkat',
-                'pilihan_jawaban' => null,
-                'is_wajib' => false,
-            ],
-            [
-                'urutan' => 5,
-                'teks_pertanyaan' => 'Tingkat kepuasan secara keseluruhan',
-                'tipe_jawaban' => 'skala',
-                'pilihan_jawaban' => json_encode(['Sangat puas', 'Puas', 'Cukup puas', 'Kurang puas']),
-                'is_wajib' => true,
-            ],
-        ];
-
-        foreach ($pertanyaans as $pData) {
-            Pertanyaan::firstOrCreate(
-                ['instrumen_id' => $instrumen->id, 'urutan' => $pData['urutan']],
-                $pData
-            );
-        }
-
-        return PeriodeTracer::firstOrCreate(
-            ['nama_periode' => 'Tracer Study 2024–2025'],
-            [
-                'prodi_id' => $prodi->id,
-                'tahun_periode' => 2024,
-                'instrumen_snapshot_id' => $instrumen->id,
-                'tanggal_mulai' => '2024-01-01',
-                'tanggal_selesai' => '2025-12-31',
-                'target_responden' => 100,
-                'status' => 'Aktif',
-            ]
-        );
+        return PeriodeTracer::query()
+            ->where('prodi_id', $alumni->prodi_id)
+            ->where('status', 'Aktif')
+            ->latest('tanggal_mulai')
+            ->first();
     }
 
     // Mengambil status pengisian kuesioner alumni yang sedang login
@@ -113,13 +36,22 @@ class KuesionerSubmissionController extends Controller
                 ->first();
         }
 
-        $periode = $this->ensureActivePeriod();
-
         if (!$alumni) {
             return response()->json([
                 'status' => 'success',
                 'sudah_mengisi' => false,
-                'periode' => $periode
+                'periode' => null,
+                'message' => 'Profil alumni belum tersedia.',
+            ], 200);
+        }
+
+        $periode = $this->activePeriodFor($alumni);
+        if (!$periode) {
+            return response()->json([
+                'status' => 'success',
+                'sudah_mengisi' => false,
+                'periode' => null,
+                'message' => 'Belum ada periode tracer study aktif untuk program studi Anda.',
             ], 200);
         }
 
@@ -139,7 +71,16 @@ class KuesionerSubmissionController extends Controller
     // Mengambil Soal Kuesioner
     public function getSoal()
     {
-        $periode = $this->ensureActivePeriod();
+        $alumni = Alumni::where('user_id', Auth::id())->first();
+        if (!$alumni) {
+            return response()->json(['message' => 'Profil alumni tidak ditemukan.'], 404);
+        }
+
+        $periode = $this->activePeriodFor($alumni);
+        if (!$periode) {
+            return response()->json(['message' => 'Belum ada periode tracer study aktif untuk program studi Anda.'], 404);
+        }
+
         $pertanyaan = Pertanyaan::where('instrumen_id', $periode->instrumen_snapshot_id)->orderBy('urutan')->get();
         
         return response()->json([
@@ -168,34 +109,9 @@ class KuesionerSubmissionController extends Controller
         }
         $alumni_id = $alumni->id;
 
-        $periode = $this->ensureActivePeriod();
-
-        // Dukungan format answers dari frontend { answers: { activity, waitingTime, relevance, curriculumFeedback, satisfaction } }
-        if ($request->has('answers') && is_array($request->answers)) {
-            $answers = $request->answers;
-            $pertanyaanMap = Pertanyaan::where('instrumen_id', $periode->instrumen_snapshot_id)
-                ->orderBy('urutan')
-                ->get()
-                ->keyBy('urutan');
-
-            $jawaban = [];
-            if (!empty($answers['activity']) && isset($pertanyaanMap[1])) {
-                $jawaban[] = ['pertanyaan_id' => $pertanyaanMap[1]->id, 'teks_jawaban' => $answers['activity']];
-            }
-            if (!empty($answers['waitingTime']) && isset($pertanyaanMap[2])) {
-                $jawaban[] = ['pertanyaan_id' => $pertanyaanMap[2]->id, 'teks_jawaban' => $answers['waitingTime']];
-            }
-            if (!empty($answers['relevance']) && isset($pertanyaanMap[3])) {
-                $jawaban[] = ['pertanyaan_id' => $pertanyaanMap[3]->id, 'teks_jawaban' => $answers['relevance']];
-            }
-            if (isset($answers['curriculumFeedback']) && isset($pertanyaanMap[4])) {
-                $jawaban[] = ['pertanyaan_id' => $pertanyaanMap[4]->id, 'teks_jawaban' => $answers['curriculumFeedback'] ?: '-'];
-            }
-            if (!empty($answers['satisfaction']) && isset($pertanyaanMap[5])) {
-                $jawaban[] = ['pertanyaan_id' => $pertanyaanMap[5]->id, 'teks_jawaban' => $answers['satisfaction']];
-            }
-
-            $request->merge(['jawaban' => $jawaban]);
+        $periode = $this->activePeriodFor($alumni);
+        if (!$periode) {
+            return response()->json(['message' => 'Belum ada periode tracer study aktif untuk program studi Anda.'], 404);
         }
 
         // Validasi Format Input
@@ -212,6 +128,37 @@ class KuesionerSubmissionController extends Controller
         $respons = Respons::where('alumni_id', $alumni_id)
                           ->where('periode_id', $periode->id)
                           ->first();
+
+        if ($respons && $respons->status_pengisian === 'Terkirim') {
+            return response()->json([
+                'message' => 'Kuesioner sudah terkirim. Ajukan revisi dan tunggu persetujuan admin sebelum mengubah jawaban.',
+            ], 409);
+        }
+
+        $jawabanIds = collect($request->jawaban)->pluck('pertanyaan_id')->map(fn ($id) => (int) $id);
+        if ($jawabanIds->duplicates()->isNotEmpty()) {
+            return response()->json(['message' => 'Pertanyaan yang sama tidak boleh dijawab lebih dari satu kali.'], 422);
+        }
+
+        $pertanyaanIdsValid = Pertanyaan::query()
+            ->where('instrumen_id', $periode->instrumen_snapshot_id)
+            ->whereIn('id', $jawabanIds)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+
+        if ($pertanyaanIdsValid->count() !== $jawabanIds->count()) {
+            return response()->json(['message' => 'Ada jawaban yang tidak cocok dengan pertanyaan periode aktif.'], 422);
+        }
+
+        $pertanyaanWajibBelumDijawab = Pertanyaan::query()
+            ->where('instrumen_id', $periode->instrumen_snapshot_id)
+            ->where('is_wajib', true)
+            ->whereNotIn('id', $jawabanIds)
+            ->exists();
+
+        if ($pertanyaanWajibBelumDijawab) {
+            return response()->json(['message' => 'Semua pertanyaan wajib harus dijawab sebelum dikirim.'], 422);
+        }
 
         DB::beginTransaction();
         try {

@@ -166,23 +166,6 @@ button {
   color: white;
 }
 
-<<<<<<< HEAD
-.visual-logos {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.visual-content>img,
-.visual-logos>img {
-  height: 52px;
-  width: auto;
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-=======
 .login-brand {
   display: flex;
   align-items: center;
@@ -224,7 +207,6 @@ button {
   color: rgba(255, 255, 255, .88);
   font-size: 13px;
   letter-spacing: .04em;
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
 }
 
 .visual-copy {
@@ -538,11 +520,7 @@ textarea::placeholder {
 }
 
 .sidebar-top {
-<<<<<<< HEAD
   padding: 0 10px 28px;
-=======
-  padding: 0 6px 32px;
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
   display: flex;
   justify-content: space-between;
   align-items: center;

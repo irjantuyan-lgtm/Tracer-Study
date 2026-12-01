@@ -136,12 +136,9 @@ export default function App() {
             setRole(selectedRole);
             setPortal("admin");
             setLoggedIn(true);
-<<<<<<< HEAD
-            changePage("dashboard");
-=======
             localStorage.setItem("portal", "admin");
             localStorage.setItem("role", selectedRole);
->>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
+            changePage("dashboard");
           }
         }}
       />

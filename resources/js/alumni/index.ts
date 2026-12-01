@@ -5,7 +5,7 @@ export * from "./components/AlumniSidebar";
 export * from "./components/AlumniTopbar";
 export * from "./views/AlumniDashboardView";
 export * from "./views/AlumniProfileView";
-export * from "./views/AlumniQuestionnaireView";
+export * from "./views/AlumniQuestionnaireForm";
 export * from "./views/AlumniHistoryView";
 export * from "./views/AlumniSettingsView";
 export * from "./views/AlumniLoginView";

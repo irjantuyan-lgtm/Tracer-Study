@@ -111,6 +111,16 @@ export interface PeriodeApiItem {
   } | null;
 }
 
+export interface PertanyaanApiItem {
+  id: number;
+  instrumen_id: number;
+  teks_pertanyaan: string;
+  tipe_jawaban: string;
+  pilihan_jawaban: string[] | null;
+  is_wajib: boolean;
+  urutan: number;
+}
+
 export interface DosenApiItem {
   id: number;
   prodi_id: number;
@@ -149,6 +159,7 @@ export interface ModalData {
   dosen?: DosenApiItem;
   prodi?: ProdiApiItem;
   userItem?: UserApiItem;
+  pertanyaan?: PertanyaanApiItem;
   directoryType?: "lecturers" | "employees" | "programs";
   instrumenId?: number;
   onSuccess?: () => void;

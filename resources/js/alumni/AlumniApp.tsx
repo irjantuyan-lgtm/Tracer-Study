@@ -4,7 +4,7 @@ import { AlumniSidebar, navItems } from "./components/AlumniSidebar";
 import { AlumniTopbar } from "./components/AlumniTopbar";
 import { AlumniDashboardView } from "./views/AlumniDashboardView";
 import { AlumniProfileView } from "./views/AlumniProfileView";
-import { AlumniQuestionnaireView } from "./views/AlumniQuestionnaireView";
+import { AlumniQuestionnaireForm } from "./views/AlumniQuestionnaireForm";
 import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
 import { AlumniLoginView } from "./views/AlumniLoginView";
@@ -163,7 +163,7 @@ export function AlumniApp({
               <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
             )}
             {page === "questionnaire" && (
-              <AlumniQuestionnaireView alumni={alumni} />
+              <AlumniQuestionnaireForm alumni={alumni} />
             )}
             {page === "history" && (
               <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
