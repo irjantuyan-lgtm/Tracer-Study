@@ -160,8 +160,13 @@ export function AlumniHistoryView({
               }
             }}
           >
-            {sudahMengisi ? "Lihat jawaban" : "Isi sekarang"}{" "}
-            <AlumniIcon name="arrow" size={16} />
+            {sudahMengisi ? (
+              "Lihat jawaban"
+            ) : (
+              <>
+                Isi sekarang <AlumniIcon name="arrow" size={16} />
+              </>
+            )}
           </button>
         </article>
 

@@ -129,10 +129,11 @@ export function AlumniSidebar({
                 </span>
               </a>
 
-              {/* Pilihan Email - Hanya info (belum diinteraksikan sesuai permintaan) */}
-              <div
-                className="help-channel-card disabled-channel"
-                title="Saluran email saat ini hanya untuk informasi"
+              {/* Pilihan Email - Bisa diinteraksikan */}
+              <a
+                href="mailto:helpdesk@tracer.uhn.ac.id?subject=Bantuan%20Tracer%20Study%20FAST%20UHN&body=Halo%20Admin%20FAST%20UHN%2C%0A%0ASaya%20alumni%20ingin%20bertanya%20terkait%20Tracer%20Study."
+                className="help-channel-card active-mail-channel"
+                title="Kirim email ke Admin FAST (helpdesk@tracer.uhn.ac.id)"
               >
                 <div className="channel-icon mail">
                   <AlumniIcon name="mail" size={20} />
@@ -141,10 +142,10 @@ export function AlumniSidebar({
                   <strong>Email Resmi FAST</strong>
                   <span>helpdesk@tracer.uhn.ac.id</span>
                 </div>
-                <span className="channel-badge disabled-badge">
-                  Hanya Info
+                <span className="channel-badge mail-badge">
+                  Kirim Email <AlumniIcon name="arrow" size={12} />
                 </span>
-              </div>
+              </a>
             </div>
 
             <div className="help-modal-footer">

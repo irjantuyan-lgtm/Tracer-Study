@@ -48,7 +48,6 @@ export function AlumniDashboardView({
     <div className="page-content">
       <section className="welcome">
         <div>
-          <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
           <h1>
             Halo, {firstName}! <span>Senang melihatmu.</span>
           </h1>

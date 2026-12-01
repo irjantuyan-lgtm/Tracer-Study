@@ -61,14 +61,14 @@ button {
 .app-shell .sidebar-top .logo {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   color: white;
 }
 
 .app-shell .sidebar-top .logo-images {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -80,31 +80,32 @@ button {
 
 .app-shell .sidebar-top .logo-uhn {
   width: auto;
-  height: 31px;
-  max-width: 33px;
+  height: 33px;
+  max-width: 35px;
 }
 
 .app-shell .sidebar-top .logo-saintek {
   width: auto;
-  height: 35px;
-  max-width: 40px;
+  height: 37px;
+  max-width: 44px;
 }
 
 .app-shell .sidebar-top .logo-text strong {
   display: block;
   color: white;
   font-family: "Montserrat", sans-serif;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: .03em;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .app-shell .sidebar-top .logo-text small {
   display: block;
   margin-top: 1px;
   color: rgba(255, 255, 255, .9);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: .04em;
   opacity: .82;
@@ -516,7 +517,7 @@ textarea::placeholder {
 }
 
 .sidebar-top {
-  padding: 0 11px 35px;
+  padding: 0 6px 32px;
   display: flex;
   justify-content: space-between;
   align-items: center;
