@@ -1,18 +1,55 @@
-import { AlumniPage } from "../types";
+import { useEffect, useState } from "react";
+import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 
 export function AlumniDashboardView({
   navigate,
+  alumni,
 }: {
   navigate: (page: AlumniPage) => void;
+  alumni?: AlumniData | null;
 }) {
+  const firstName = alumni?.nama_lengkap
+    ? alumni.nama_lengkap.trim().split(" ")[0]
+    : "Alumni";
+
+  const [sudahMengisi, setSudahMengisi] = useState(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
+  const [lastUpdatedTime, setLastUpdatedTime] = useState(() => {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${hours}.${minutes}`;
+  });
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    fetch("/api/alumni/kuesioner/status", {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.status === "success" && json.sudah_mengisi) {
+          setSudahMengisi(true);
+        }
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, "0");
+        const minutes = String(now.getMinutes()).padStart(2, "0");
+        setLastUpdatedTime(`${hours}.${minutes}`);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="page-content">
       <section className="welcome">
         <div>
-          <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
           <h1>
-            Halo, Dewa! <span>Senang melihatmu.</span>
+            Halo, {firstName}! <span>Senang melihatmu.</span>
           </h1>
           <p>
             Kontribusimu membantu kampus memahami perjalanan alumni dan
@@ -51,7 +88,8 @@ export function AlumniDashboardView({
             className="primary-button"
             onClick={() => navigate("questionnaire")}
           >
-            Mulai Kuesioner <AlumniIcon name="arrow" size={18} />
+            {sudahMengisi ? "Lihat Jawaban Kuesioner" : "Mulai Kuesioner"}{" "}
+            <AlumniIcon name="arrow" size={18} />
           </button>
         </div>
       </section>
@@ -62,7 +100,7 @@ export function AlumniDashboardView({
             <span className="eyebrow">RINGKASAN AKUN</span>
             <h2>Yang perlu kamu selesaikan</h2>
           </div>
-          <span className="updated">Diperbarui hari ini, 09.42</span>
+          <span className="updated">Diperbarui hari ini, {lastUpdatedTime}</span>
         </div>
         <div className="status-grid">
           <article
@@ -76,7 +114,15 @@ export function AlumniDashboardView({
             <div>
               <span>Kelengkapan profil</span>
               <strong className="text-green">100% lengkap</strong>
-              <p>Terakhir diperbarui 10 Okt</p>
+              <p>
+                Terakhir diperbarui{" "}
+                {alumni?.updated_at
+                  ? new Date(alumni.updated_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                    })
+                  : "Hari ini"}
+              </p>
             </div>
             <AlumniIcon name="check" size={18} />
           </article>
@@ -85,15 +131,17 @@ export function AlumniDashboardView({
             style={{ cursor: "pointer" }}
             onClick={() => navigate("questionnaire")}
           >
-            <div className="card-icon red">
-              <AlumniIcon name="clipboard" />
+            <div className={`card-icon ${sudahMengisi ? "green" : "red"}`}>
+              <AlumniIcon name={sudahMengisi ? "check" : "clipboard"} />
             </div>
             <div>
               <span>Status kuesioner</span>
-              <strong className="text-red">Belum diisi</strong>
+              <strong className={sudahMengisi ? "text-green" : "text-red"}>
+                {sudahMengisi ? "Sudah diisi" : "Belum diisi"}
+              </strong>
               <p>Data periode 2024–2025</p>
             </div>
-            <AlumniIcon name="chevron" size={18} />
+            <AlumniIcon name={sudahMengisi ? "check" : "chevron"} size={18} />
           </article>
           <article
             className="status-card"
@@ -126,15 +174,69 @@ export function AlumniDashboardView({
         </div>
         <button
           type="button"
-          onClick={() =>
-            alert(
-              "Data tracer study dianalisis secara agregat untuk keperluan akreditasi kampus dan peningkatan mutu lulusan. Kerahasiaan data individual dijamin sepenuhnya."
-            )
-          }
+          onClick={() => setInfoModalOpen(true)}
         >
           Pelajari selengkapnya <AlumniIcon name="arrow" size={16} />
         </button>
       </section>
+
+      {infoModalOpen && (
+        <div
+          className="alumni-modal-scrim"
+          onClick={() => setInfoModalOpen(false)}
+        >
+          <div
+            className="alumni-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="alumni-modal-header">
+              <div className="alumni-modal-icon orange">
+                <AlumniIcon name="book" size={22} />
+              </div>
+              <button
+                type="button"
+                className="icon-button modal-close-btn"
+                onClick={() => setInfoModalOpen(false)}
+                aria-label="Tutup"
+              >
+                <AlumniIcon name="close" size={18} />
+              </button>
+            </div>
+            <h3>Mengapa Data Alumni Penting?</h3>
+            <div className="alumni-modal-body">
+              <p>
+                Tracer study merupakan langkah strategis Fakultas Sains dan Teknologi (FAST)
+                Universitas HKBP Nommensen untuk memetakan transisi alumni ke dunia kerja.
+              </p>
+              <ul className="alumni-modal-list">
+                <li>
+                  <strong>Pengembangan Kurikulum:</strong> Membantu program studi memperbarui
+                  mata kuliah dan kompetensi agar selaras dengan tuntutan industri mutakhir.
+                </li>
+                <li>
+                  <strong>Syarat Akreditasi Nasional:</strong> Data capaian lulusan menjadi
+                  indikator penilaian penting akreditasi universitas dan fakultas.
+                </li>
+                <li>
+                  <strong>Kerahasiaan Terjamin:</strong> Seluruh informasi dianalisis secara agregat
+                  dan data pribadi Anda dijaga kerahasiaannya dengan aman.
+                </li>
+              </ul>
+            </div>
+            <div className="alumni-modal-footer">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => setInfoModalOpen(false)}
+              >
+                Saya Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { AlumniPage } from "./types";
+import { useEffect, useMemo, useState } from "react";
+import { AlumniPage, AlumniData } from "./types";
 import { AlumniSidebar, navItems } from "./components/AlumniSidebar";
 import { AlumniTopbar } from "./components/AlumniTopbar";
 import { AlumniDashboardView } from "./views/AlumniDashboardView";
@@ -16,14 +16,98 @@ export interface AlumniAppProps {
   onSwitchPortal?: () => void;
 }
 
+const validAlumniPages: AlumniPage[] = [
+  "dashboard",
+  "profile",
+  "questionnaire",
+  "history",
+  "settings",
+];
+
+function getAlumniPage(): AlumniPage {
+  if (typeof window === "undefined") return "dashboard";
+  const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase() as AlumniPage;
+  if (validAlumniPages.includes(hash)) return hash;
+  const saved = localStorage.getItem("alumni_active_page") as AlumniPage;
+  if (validAlumniPages.includes(saved)) return saved;
+  return "dashboard";
+}
+
 export function AlumniApp({
   initialLoggedIn = true,
   onLogout,
   onSwitchPortal,
 }: AlumniAppProps) {
-  const [loggedIn, setLoggedIn] = useState(initialLoggedIn);
-  const [page, setPage] = useState<AlumniPage>("dashboard");
+  const [loggedIn, setLoggedIn] = useState(() => {
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("token");
+      const role = localStorage.getItem("role");
+      if (token && role === "alumni") return true;
+    }
+    return initialLoggedIn;
+  });
+  const [page, setPage] = useState<AlumniPage>(() => getAlumniPage());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [alumni, setAlumni] = useState<AlumniData | null>(() => {
+    try {
+      const saved = localStorage.getItem("alumni_data");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const handlePageChange = (next: AlumniPage) => {
+    setPage(next);
+    localStorage.setItem("alumni_active_page", next);
+    if (window.location.hash !== `#/${next}`) {
+      window.location.hash = `#/${next}`;
+    }
+  };
+
+  useEffect(() => {
+    const handleHash = () => {
+      const p = getAlumniPage();
+      setPage(p);
+    };
+    window.addEventListener("hashchange", handleHash);
+    return () => window.removeEventListener("hashchange", handleHash);
+  }, []);
+
+  const fetchProfile = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    try {
+      const res = await fetch("/api/alumni/profil-saya", {
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+          "Cache-Control": "no-cache",
+        },
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success" && json.data) {
+        setAlumni(json.data);
+        localStorage.setItem("alumni_data", JSON.stringify(json.data));
+      }
+    } catch {
+      // Jika offline atau error, tetap gunakan data cache di state
+    }
+  };
+
+  useEffect(() => {
+    if (loggedIn) {
+      fetchProfile();
+      const onFocus = () => fetchProfile();
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onFocus);
+      return () => {
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onFocus);
+      };
+    }
+  }, [loggedIn]);
 
   const title = useMemo(
     () => navItems.find((item) => item.id === page)?.label ?? "Dashboard",
@@ -32,6 +116,15 @@ export function AlumniApp({
 
   const handleLogout = () => {
     setLoggedIn(false);
+    setAlumni(null);
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    localStorage.removeItem("alumni_data");
+    localStorage.removeItem("portal");
+    localStorage.removeItem("alumni_active_page");
+    if (window.location.hash) {
+      window.location.hash = "";
+    }
     if (onLogout) {
       onLogout();
     }
@@ -43,7 +136,8 @@ export function AlumniApp({
         <AlumniLoginView
           onLogin={() => {
             setLoggedIn(true);
-            setPage("dashboard");
+            handlePageChange("dashboard");
+            fetchProfile();
           }}
           onSwitchToAdmin={onSwitchPortal}
         />
@@ -51,7 +145,7 @@ export function AlumniApp({
         <div className="app-shell">
           <AlumniSidebar
             page={page}
-            setPage={setPage}
+            setPage={handlePageChange}
             open={menuOpen}
             setOpen={setMenuOpen}
             onLogout={handleLogout}
@@ -60,12 +154,21 @@ export function AlumniApp({
             <AlumniTopbar
               title={title}
               onMenu={() => setMenuOpen(true)}
+              alumni={alumni}
             />
-            {page === "dashboard" && <AlumniDashboardView navigate={setPage} />}
-            {page === "profile" && <AlumniProfileView />}
-            {page === "questionnaire" && <AlumniQuestionnaireView />}
-            {page === "history" && <AlumniHistoryView navigate={setPage} />}
-            {page === "settings" && <AlumniSettingsView />}
+            {page === "dashboard" && (
+              <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
+            )}
+            {page === "profile" && (
+              <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
+            )}
+            {page === "questionnaire" && (
+              <AlumniQuestionnaireView alumni={alumni} />
+            )}
+            {page === "history" && (
+              <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
+            )}
+            {page === "settings" && <AlumniSettingsView alumni={alumni} />}
           </main>
         </div>
       )}

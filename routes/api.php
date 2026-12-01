@@ -1,29 +1,26 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\Admin\AlumniManagementController;
+use App\Http\Controllers\Api\Admin\AuditLogController;
 // Import Auth Controller
-use App\Http\Controllers\Api\Auth\AuthController;
-use App\Http\Controllers\Api\Auth\PasswordResetController;
-
-// Import Controllers dari folder Admin
-use App\Http\Controllers\Api\Admin\ProgramStudiController;
+use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\DosenController;
-use App\Http\Controllers\Api\Admin\AlumniManagementController; 
+// Import Controllers dari folder Admin
+use App\Http\Controllers\Api\Admin\ExportReportController;
 use App\Http\Controllers\Api\Admin\KuesionerController;
 use App\Http\Controllers\Api\Admin\PeriodeTracerController;
-use App\Http\Controllers\Api\Admin\DashboardController;
-use App\Http\Controllers\Api\Admin\ExportReportController;
-use App\Http\Controllers\Api\Admin\PermohonanRevisiController; 
+use App\Http\Controllers\Api\Admin\PermohonanRevisiController;
+use App\Http\Controllers\Api\Admin\ProgramStudiController;
 use App\Http\Controllers\Api\Admin\UserController;
-use App\Http\Controllers\Api\Admin\AuditLogController; // <-- Tambahan Controller Audit Log
-
-// Import Controllers dari folder Alumni
-use App\Http\Controllers\Api\Alumni\ProfileController;
 use App\Http\Controllers\Api\Alumni\KuesionerSubmissionController;
 use App\Http\Controllers\Api\Alumni\PengajuanRevisiController;
-use App\Http\Controllers\Api\Alumni\RiwayatPekerjaanController;
+use App\Http\Controllers\Api\Alumni\ProfileController;
+use App\Http\Controllers\Api\Alumni\RiwayatPekerjaanController; // <-- Tambahan Controller Audit Log
+// Import Controllers dari folder Alumni
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Auth\PasswordResetController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,6 +28,8 @@ use App\Http\Controllers\Api\Alumni\RiwayatPekerjaanController;
 |--------------------------------------------------------------------------
 */
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/forgot-password', [PasswordResetController::class, 'kirimTautanReset'])->middleware('throttle:5,1');
+Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:5,1');
 
 /*
 |--------------------------------------------------------------------------
@@ -38,16 +37,15 @@ Route::post('/login', [AuthController::class, 'login']);
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
-    
+
     // ==========================================
     // A. UMUM (Semua Role Bisa Akses)
     // ==========================================
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/ubah-password', [PasswordResetController::class, 'ubahPassword']);
     Route::get('/user', function (Request $request) {
-        return $request->user()->load(['role', 'programStudi', 'dosen', 'alumni']);
+        return $request->user()->load(['role', 'programStudi', 'dosen', 'alumni.programStudi', 'alumni.riwayatPekerjaan']);
     });
-
 
     // ==========================================
     // B. KHUSUS SUPERADMIN (Hak Akses Tertinggi)
@@ -57,20 +55,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
     });
 
-
     // ==========================================
     // C. AREA ADMIN (Superadmin, Admin Fakultas, Admin Prodi)
     // ==========================================
     Route::middleware('role:Superadmin,Admin Fakultas,Admin Prodi')->group(function () {
-        
+
         // --- Dashboard & Laporan ---
         Route::get('/dashboard/statistik', [DashboardController::class, 'index']);
         Route::get('/laporan/cetak-progres', [ExportReportController::class, 'cetakPdfProgres']);
-        
+
         // --- Master Data ---
         Route::apiResource('program-studi', ProgramStudiController::class);
         Route::apiResource('dosen', DosenController::class);
-        
+
         // --- Manajemen Alumni ---
         Route::post('/alumni/import-excel', [AlumniManagementController::class, 'importExcel']);
         Route::get('/alumni/cetak-akun', [AlumniManagementController::class, 'cetakAkunPdf']); // <-- Rute baru cetak PDF akun
@@ -87,16 +84,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/permohonan-revisi/{id}/tinjau', [PermohonanRevisiController::class, 'tinjau']);
     });
 
-
     // ==========================================
-    // D. KHUSUS ALUMNI 
+    // D. KHUSUS ALUMNI
     // ==========================================
     Route::middleware('role:Alumni')->group(function () {
-        
+
         // Profil
         Route::get('/alumni/profil-saya', [ProfileController::class, 'show']);
         Route::post('/alumni/profil-saya/update', [ProfileController::class, 'update']);
-        
+
         // Riwayat Pekerjaan
         Route::get('/alumni/pekerjaan', [RiwayatPekerjaanController::class, 'index']);
         Route::post('/alumni/pekerjaan', [RiwayatPekerjaanController::class, 'store']);
@@ -104,6 +100,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Pengisian Kuesioner Tracer Study
         Route::get('/alumni/kuesioner/soal', [KuesionerSubmissionController::class, 'getSoal']);
+        Route::get('/alumni/kuesioner/status', [KuesionerSubmissionController::class, 'getStatusPengisian']);
         Route::post('/alumni/kuesioner/submit', [KuesionerSubmissionController::class, 'submitJawaban']);
 
         // Pengajuan Revisi Kuesioner

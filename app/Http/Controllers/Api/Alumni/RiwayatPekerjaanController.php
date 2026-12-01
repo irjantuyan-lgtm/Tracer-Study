@@ -8,6 +8,7 @@ use App\Models\RiwayatPekerjaan;
 use App\Models\Alumni;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use App\Models\AuditLog;
 
 class RiwayatPekerjaanController extends Controller
 {
@@ -39,11 +40,12 @@ class RiwayatPekerjaanController extends Controller
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $data = $request->all();
+        $data = $validator->validated();
         $data['alumni_id'] = $alumni->id;
         $data['urutan_data'] = $jumlahData + 1;
 
         $pekerjaan = RiwayatPekerjaan::create($data);
+        AuditLog::catat('Menambahkan riwayat pekerjaan', 'riwayat_pekerjaan', $pekerjaan->id);
         return response()->json(['status' => 'success', 'message' => 'Riwayat pekerjaan ditambahkan', 'data' => $pekerjaan], 201);
     }
 
@@ -56,6 +58,7 @@ class RiwayatPekerjaanController extends Controller
         if (!$pekerjaan) return response()->json(['message' => 'Data tidak ditemukan atau bukan milik Anda'], 404);
 
         $pekerjaan->delete();
+        AuditLog::catat('Menghapus riwayat pekerjaan', 'riwayat_pekerjaan', (int) $id);
         return response()->json(['status' => 'success', 'message' => 'Riwayat pekerjaan dihapus'], 200);
     }
 }

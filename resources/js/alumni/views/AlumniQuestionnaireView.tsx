@@ -1,21 +1,117 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
+import { AlumniData } from "../types";
 
-export function AlumniQuestionnaireView() {
+export function AlumniQuestionnaireView({
+  alumni,
+}: {
+  alumni?: AlumniData | null;
+}) {
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [answers, setAnswers] = useState({
-    activity: "",
-    waitingTime: "",
-    relevance: "",
+    activity: "Bekerja penuh waktu",
+    waitingTime: "Kurang dari 3 bulan",
+    relevance: "Sangat relevan",
     curriculumFeedback: "",
-    satisfaction: "",
+    satisfaction: "Sangat puas",
   });
 
   const steps = ["Data Pribadi", "Kuesioner", "Umpan Balik"];
 
   const setAnswer = (key: keyof typeof answers, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    fetch("/api/alumni/kuesioner/status", {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.status === "success" && json.sudah_mengisi) {
+          setSubmitted(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleNextOrSubmit = async () => {
+    setErrorMsg("");
+    if (step === 1) {
+      setStep(2);
+      return;
+    }
+
+    if (step === 2) {
+      if (!answers.activity) {
+        setErrorMsg("Harap pilih aktivitas utamamu saat ini.");
+        return;
+      }
+      if (!answers.waitingTime) {
+        setErrorMsg("Harap pilih waktu tunggu kerja pertama.");
+        return;
+      }
+      if (!answers.relevance) {
+        setErrorMsg("Harap pilih relevansi bidang studi.");
+        return;
+      }
+      setStep(3);
+      return;
+    }
+
+    if (step === 3) {
+      if (!answers.satisfaction) {
+        setErrorMsg("Harap pilih tingkat kepuasan secara keseluruhan.");
+        return;
+      }
+
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setErrorMsg("Sesi login berakhir. Silakan login kembali.");
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/alumni/kuesioner/submit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            answers: {
+              activity: answers.activity,
+              waitingTime: answers.waitingTime,
+              relevance: answers.relevance,
+              curriculumFeedback: answers.curriculumFeedback || "-",
+              satisfaction: answers.satisfaction,
+            },
+          }),
+        });
+
+        const json = await res.json();
+        if (!res.ok) {
+          setErrorMsg(json.message || "Gagal mengirim kuesioner.");
+          return;
+        }
+
+        setSubmitted(true);
+      } catch {
+        setErrorMsg("Gagal terhubung ke server backend.");
+      } finally {
+        setSubmitting(false);
+      }
+    }
   };
 
   if (submitted) {
@@ -28,8 +124,8 @@ export function AlumniQuestionnaireView() {
           <span className="eyebrow">BERHASIL TERKIRIM</span>
           <h1>Terima kasih atas kontribusimu!</h1>
           <p>
-            Jawabanmu telah tersimpan dan membantu FAST membangun pendidikan
-            yang lebih relevan.
+            Jawaban kuesionermu telah berhasil tersimpan di sistem Tracer Study
+            dan telah masuk ke data evaluasi Admin FAST.
           </p>
           <button
             className="primary-button"
@@ -38,7 +134,7 @@ export function AlumniQuestionnaireView() {
               setStep(1);
             }}
           >
-            Lihat jawaban
+            Lihat & edit jawaban
           </button>
         </div>
       </div>
@@ -51,10 +147,10 @@ export function AlumniQuestionnaireView() {
         <div>
           <span className="eyebrow">TRACER STUDY 2024–2025</span>
           <h1>Kuesioner Alumni</h1>
-          <p>Isi sesuai kondisi terkini. Jawabanmu tersimpan otomatis.</p>
+          <p>Isi sesuai kondisi terkini. Jawabanmu tersimpan otomatis di database.</p>
         </div>
         <div className="save-badge">
-          <AlumniIcon name="check" size={16} /> Tersimpan otomatis
+          <AlumniIcon name="check" size={16} /> Terhubung ke database
         </div>
       </div>
 
@@ -81,31 +177,53 @@ export function AlumniQuestionnaireView() {
           Bagian {step} dari 3 <span>{Math.round((step / 3) * 100)}% selesai</span>
         </div>
 
+        {errorMsg && (
+          <div
+            style={{
+              padding: "10px 14px",
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#dc2626",
+              borderRadius: "8px",
+              marginBottom: "14px",
+              fontSize: "13px",
+            }}
+          >
+            {errorMsg}
+          </div>
+        )}
+
         {step === 1 ? (
           <div className="form-grid">
             <label className="full">
               Nama lengkap
-              <input value="Dewa Gedhe Putra Aditya" readOnly />
+              <input value={alumni?.nama_lengkap || ""} readOnly />
             </label>
             <label>
               NIM
-              <input value="42100001" readOnly />
+              <input value={alumni?.nim || ""} readOnly />
             </label>
             <label>
               Tahun lulus
-              <input value="2024" readOnly />
+              <input
+                value={alumni?.tahun_lulus ? String(alumni.tahun_lulus) : ""}
+                readOnly
+              />
             </label>
             <label>
               Program studi
-              <select defaultValue="Informatika">
-                <option>Informatika</option>
-                <option>Sistem Informasi</option>
-                <option>Teknik Elektro</option>
-              </select>
+              <input
+                value={
+                  typeof alumni?.program_studi === "string"
+                    ? alumni.program_studi
+                    : alumni?.program_studi?.nama_prodi || "Informatika"
+                }
+                readOnly
+              />
             </label>
             <label>
               Nomor WhatsApp
-              <input defaultValue="0812 3456 7890" />
+              <input defaultValue={alumni?.no_telepon || "083870807947"} />
             </label>
             <div className="locked-note full">
               <AlumniIcon name="info" size={17} /> Data akademik dikunci. Hubungi
@@ -119,13 +237,16 @@ export function AlumniQuestionnaireView() {
               <div className="option-grid">
                 {[
                   "Bekerja penuh waktu",
+                  "Bekerja paruh waktu",
                   "Wiraswasta",
-                  "Melanjutkan studi",
-                  "Belum bekerja",
+                  "Melanjutkan pendidikan",
+                  "Mencari pekerjaan",
                 ].map((option) => (
                   <label
                     key={option}
-                    className={answers.activity === option ? "selected" : ""}
+                    className={`option-card ${
+                      answers.activity === option ? "selected" : ""
+                    }`}
                   >
                     <input
                       type="radio"
@@ -145,19 +266,20 @@ export function AlumniQuestionnaireView() {
 
             <fieldset>
               <legend>
-                Berapa lama waktu yang dibutuhkan untuk mendapat pekerjaan
-                pertama?
+                Berapa lama waktu tunggu hingga mendapatkan pekerjaan pertama?
               </legend>
               <div className="option-grid">
                 {[
-                  "Sebelum lulus",
                   "Kurang dari 3 bulan",
                   "3–6 bulan",
                   "Lebih dari 6 bulan",
+                  "Belum bekerja",
                 ].map((option) => (
                   <label
                     key={option}
-                    className={answers.waitingTime === option ? "selected" : ""}
+                    className={`option-card ${
+                      answers.waitingTime === option ? "selected" : ""
+                    }`}
                   >
                     <input
                       type="radio"
@@ -176,17 +298,21 @@ export function AlumniQuestionnaireView() {
             </fieldset>
 
             <fieldset>
-              <legend>Seberapa sesuai pekerjaanmu dengan bidang studi?</legend>
+              <legend>
+                Seberapa relevan bidang studi dengan pekerjaanmu saat ini?
+              </legend>
               <div className="option-grid">
                 {[
-                  "Sangat sesuai",
-                  "Sesuai",
-                  "Cukup sesuai",
-                  "Tidak sesuai",
+                  "Sangat relevan",
+                  "Cukup relevan",
+                  "Kurang relevan",
+                  "Tidak relevan",
                 ].map((option) => (
                   <label
                     key={option}
-                    className={answers.relevance === option ? "selected" : ""}
+                    className={`option-card ${
+                      answers.relevance === option ? "selected" : ""
+                    }`}
                   >
                     <input
                       type="radio"
@@ -242,18 +368,21 @@ export function AlumniQuestionnaireView() {
         <div className="form-actions">
           <button
             className="secondary-button"
-            disabled={step === 1}
+            disabled={step === 1 || submitting}
             onClick={() => setStep(step - 1)}
           >
             Kembali
           </button>
           <button
             className="primary-button"
-            onClick={() =>
-              step === 3 ? setSubmitted(true) : setStep(step + 1)
-            }
+            disabled={submitting}
+            onClick={handleNextOrSubmit}
           >
-            {step === 3 ? "Kirim jawaban" : "Lanjutkan"}{" "}
+            {step === 3
+              ? submitting
+                ? "Mengirim..."
+                : "Kirim jawaban"
+              : "Lanjutkan"}{" "}
             <AlumniIcon name="arrow" size={17} />
           </button>
         </div>

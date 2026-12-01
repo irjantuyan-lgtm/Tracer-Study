@@ -45,23 +45,36 @@ export interface RiwayatPekerjaanItem {
 }
 
 export interface AlumniData {
+  id?: number;
+  user_id?: number;
+  prodi_id?: number;
   nama_lengkap: string;
   nim: string;
-  program_studi: string;
-  tahun_masuk: string;
-  tahun_lulus: string;
+  program_studi?: string | { id?: number; nama_prodi: string; kode_prodi?: string };
+  tahun_masuk?: string | number;
+  tahun_lulus?: string | number;
   email_kontak: string;
-  no_telepon: string;
-  domisili: string;
-  status_alumni: string;
-  akun_linkedin: string;
-  akun_ig: string;
-  akun_tiktok: string;
-  akun_twitter: string;
-  is_lanjut_studi: boolean;
-  institusi_lanjut: string;
-  prodi_lanjut: string;
-  pekerjaan: RiwayatPekerjaanItem[];
+  no_telepon?: string;
+  domisili?: string;
+  status_alumni?: string;
+  foto_profil?: string | null;
+  akun_linkedin?: string;
+  akun_ig?: string;
+  akun_tiktok?: string;
+  akun_twitter?: string;
+  is_lanjut_studi?: boolean;
+  institusi_lanjut?: string;
+  prodi_lanjut?: string;
+  detail_lanjut_studi?: string | null;
+  pekerjaan?: RiwayatPekerjaanItem[];
+  riwayat_pekerjaan?: Array<{
+    id?: number;
+    urutan_data?: number;
+    status_pekerjaan?: string;
+    nama_instansi_perusahaan?: string;
+    jabatan?: string;
+    pendapatan?: string;
+  }>;
 }
 
 export interface KuesionerAnswers {

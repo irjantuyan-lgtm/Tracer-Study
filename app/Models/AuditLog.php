@@ -30,18 +30,20 @@ class AuditLog extends Model
     }
 
     // Fungsi catat disesuaikan dengan struktur baru
-    public static function catat($aksi, $tabel_referensi = null, $id_referensi = null)
+    public static function catat($aksi, $tabel_referensi = null, $id_referensi = null, $userId = null)
     {
-        if (Auth::check()) {
-            return self::create([
-                'user_id' => Auth::id(),
-                'aksi' => $aksi,
-                'tabel_referensi' => $tabel_referensi,
-                'id_referensi' => $id_referensi,
-                'waktu_aktivitas' => now(),
-                'ip_address' => request()->ip(),
-            ]);
+        $userId = $userId ?? Auth::id();
+        if (!$userId) {
+            return null;
         }
-        return null;
+
+        return self::create([
+            'user_id' => $userId,
+            'aksi' => $aksi,
+            'tabel_referensi' => $tabel_referensi,
+            'id_referensi' => $id_referensi,
+            'waktu_aktivitas' => now(),
+            'ip_address' => request()->ip(),
+        ]);
     }
 }

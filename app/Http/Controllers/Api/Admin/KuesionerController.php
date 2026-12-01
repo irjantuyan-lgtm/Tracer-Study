@@ -8,6 +8,8 @@ use App\Models\InstrumenTemplate;
 use App\Imports\PertanyaanImport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
+use App\Models\AuditLog;
 use Exception;
 
 class KuesionerController extends Controller
@@ -19,6 +21,12 @@ class KuesionerController extends Controller
         $instrumen = InstrumenTemplate::find($instrumen_id);
         if (!$instrumen) {
             return response()->json(['message' => 'Instrumen kuesioner tidak ditemukan'], 404);
+        }
+
+        $user = Auth::user();
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && (int) $instrumen->prodi_id !== (int) $user->prodi_id) {
+            return response()->json(['message' => 'Anda tidak berhak mengubah instrumen program studi lain'], 403);
         }
 
         // 2. Validasi file yang diupload (wajib ada, format excel/csv, max 2MB)
@@ -33,6 +41,7 @@ class KuesionerController extends Controller
         try {
             // 3. Eksekusi proses import menggunakan class PertanyaanImport yang kita buat tadi
             Excel::import(new PertanyaanImport($instrumen_id), $request->file('file_excel'));
+            AuditLog::catat('Import pertanyaan kuesioner', 'instrumen_template', (int) $instrumen_id);
 
             return response()->json([
                 'status' => 'success',

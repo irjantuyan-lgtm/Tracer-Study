@@ -3,22 +3,52 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Alumni;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Maatwebsite\Excel\Facades\Excel; 
 use App\Imports\AlumniImport;
-use Illuminate\Support\Facades\DB;
-use Exception;
+use App\Models\Alumni;
+use App\Models\AuditLog;
 use App\Models\Role;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Exception;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Maatwebsite\Excel\Facades\Excel;
 
 class AlumniManagementController extends Controller
 {
-  public function store(Request $request)
+    public function index()
+    {
+        $query = Alumni::with('programStudi');
+        $user = Auth::user();
+
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
+            $query->where('prodi_id', $user->prodi_id);
+        }
+
+        $alumnis = $query->get()->map(function ($a) {
+            if ($a->foto_profil) {
+                if (str_starts_with($a->foto_profil, '/storage/profil_alumni/')) {
+                    $a->foto_profil = str_replace('/storage/profil_alumni/', '/uploads/profil_alumni/', $a->foto_profil);
+                } elseif (str_starts_with($a->foto_profil, 'profil_alumni/')) {
+                    $a->foto_profil = '/uploads/'.$a->foto_profil;
+                } elseif (! str_starts_with($a->foto_profil, '/') && ! str_starts_with($a->foto_profil, 'http')) {
+                    $a->foto_profil = '/uploads/profil_alumni/'.$a->foto_profil;
+                }
+            }
+
+            return $a;
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $alumnis,
+        ], 200);
+    }
+
+    public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'required|exists:program_studi,id',
@@ -26,10 +56,12 @@ class AlumniManagementController extends Controller
             'nama_lengkap' => 'required|string|max:150',
             'tahun_lulus' => 'required|integer',
             'email' => 'required|email|unique:users,username',
-            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048'
+            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
 
         $authUser = Auth::user();
         if ($authUser && $authUser->role && $authUser->role->nama_role === 'Admin Prodi' && (int) $request->prodi_id !== (int) $authUser->prodi_id) {
@@ -44,18 +76,25 @@ class AlumniManagementController extends Controller
 
             $user = User::create([
                 'username' => $request->email,
-                'password' => Hash::make($request->nim),
+                'email' => $request->email,
+                'password' => Hash::make($request->password ?? '123456'),
                 'role_id' => $roleAlumni->id,
                 'is_active' => true,
             ]);
 
-            $data = $request->all();
+            $data = $validator->validated();
             $data['user_id'] = $user->id;
             $data['email_kontak'] = $request->email;
 
             if ($request->hasFile('foto_profil')) {
-                $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-                $data['foto_profil'] = $path;
+                $file = $request->file('foto_profil');
+                $dir = public_path('uploads/profil_alumni');
+                if (! file_exists($dir)) {
+                    mkdir($dir, 0755, true);
+                }
+                $filename = uniqid('alumni_', true).'.'.$file->getClientOriginalExtension();
+                $file->move($dir, $filename);
+                $data['foto_profil'] = '/uploads/profil_alumni/'.$filename;
             }
 
             $alumni = Alumni::create($data);
@@ -64,30 +103,34 @@ class AlumniManagementController extends Controller
             DB::commit();
 
             if (class_exists('App\Models\AuditLog')) {
-                \App\Models\AuditLog::catat('Menambah alumni', 'alumni', $alumni->id);
+                AuditLog::catat('Menambah alumni', 'alumni', $alumni->id);
             }
 
             return response()->json([
-                'status' => 'success', 
-                'message' => 'Alumni berhasil ditambahkan dan Akun Login otomatis dibuat!', 
-                'data' => $alumni
+                'status' => 'success',
+                'message' => 'Alumni berhasil ditambahkan dan Akun Login otomatis dibuat!',
+                'data' => $alumni,
             ], 201);
 
         } catch (Exception $e) {
             // Jika ada yang gagal, batalkan semua (Rollback) agar tidak ada data parsial
             DB::rollBack();
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Terjadi kesalahan sistem saat menyimpan data',
-                'error_detail' => $e->getMessage()
+                'error_detail' => $e->getMessage(),
             ], 500);
         }
     }
-   public function update(Request $request, $id)
+
+    public function update(Request $request, $id)
     {
         // 1. Cari data alumni terlebih dahulu
         $alumni = Alumni::find($id);
-        if (!$alumni) return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        if (! $alumni) {
+            return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        }
 
         $user = Auth::user();
         if ($user && $user->role && $user->role->nama_role === 'Admin Prodi' && $alumni->prodi_id != $user->prodi_id) {
@@ -97,22 +140,32 @@ class AlumniManagementController extends Controller
         // 2. Validasi input (perhatikan tambahan id agar tidak bentrok dengan data sendiri)
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'exists:program_studi,id',
-            'nim' => 'unique:alumni,nim,' . $alumni->id, // Boleh pakai NIM lama milik dia sendiri
+            'nim' => 'unique:alumni,nim,'.$alumni->id, // Boleh pakai NIM lama milik dia sendiri
             'nama_lengkap' => 'string|max:150',
             'tahun_lulus' => 'integer',
-            'email' => 'email|unique:users,username,' . $alumni->user_id, // Cek keunikan email di tabel users
-            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048'
+            'email' => 'email|unique:users,username,'.$alumni->user_id, // Cek keunikan email di tabel users
+            'no_telepon' => 'nullable|string|max:20',
+            'status_alumni' => 'nullable|in:Aktif,Non-Aktif',
+            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
 
-        $data = $request->all();
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && isset($request->prodi_id)
+            && (int) $request->prodi_id !== (int) $user->prodi_id) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan alumni ke program studi lain'], 403);
+        }
+
+        $data = $validator->validated();
 
         // 3. Sinkronisasi Email: Jika Admin mengubah email, update juga username di tabel User
         if ($request->has('email')) {
             $user = User::find($alumni->user_id);
             if ($user) {
-                $user->update(['username' => $request->email]);
+                $user->update(['username' => $request->email, 'email' => $request->email]);
             }
             // Sinkronkan ke kolom tabel alumni
             $data['email_kontak'] = $request->email;
@@ -120,25 +173,39 @@ class AlumniManagementController extends Controller
 
         // 4. Update foto jika ada upload baru
         if ($request->hasFile('foto_profil')) {
-            $path = $request->file('foto_profil')->store('profil_alumni', 'public');
-            $data['foto_profil'] = $path;
+            if ($alumni->foto_profil) {
+                $oldPath = public_path(ltrim($alumni->foto_profil, '/'));
+                if (file_exists($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
+            $file = $request->file('foto_profil');
+            $dir = public_path('uploads/profil_alumni');
+            if (! file_exists($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = uniqid('alumni_', true).'.'.$file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $data['foto_profil'] = '/uploads/profil_alumni/'.$filename;
         }
 
         $alumni->update($data);
 
-        \App\Models\AuditLog::catat('Mengubah data alumni', 'alumni', $alumni->id);
-        
+        AuditLog::catat('Mengubah data alumni', 'alumni', $alumni->id);
+
         return response()->json([
-            'status' => 'success', 
-            'message' => 'Data Alumni dan Akun Login berhasil diupdate', 
-            'data' => $alumni
+            'status' => 'success',
+            'message' => 'Data Alumni dan Akun Login berhasil diupdate',
+            'data' => $alumni,
         ], 200);
     }
 
-   public function destroy($id)
+    public function destroy($id)
     {
         $alumni = Alumni::find($id);
-        if (!$alumni) return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        if (! $alumni) {
+            return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        }
 
         $user = Auth::user();
         if ($user && $user->role && $user->role->nama_role === 'Admin Prodi' && $alumni->prodi_id != $user->prodi_id) {
@@ -159,28 +226,36 @@ class AlumniManagementController extends Controller
             }
         }
 
-        \App\Models\AuditLog::catat('Menghapus alumni', 'alumni', (int) $id);
+        AuditLog::catat('Menghapus alumni', 'alumni', (int) $id);
 
         return response()->json([
-            'status' => 'success', 
-            'message' => 'Data Alumni beserta Akun Login berhasil dihapus secara permanen'
+            'status' => 'success',
+            'message' => 'Data Alumni beserta Akun Login berhasil dihapus secara permanen',
         ], 200);
     }
 
     // Fungsi untuk mencetak PDF Daftar Akun Alumni
     public function cetakAkunPdf()
     {
-        // Ambil semua data alumni beserta data user-nya
-        $alumnis = Alumni::with('user', 'programStudi')->get();
+        $query = Alumni::with('user', 'programStudi');
+        $user = Auth::user();
+
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
+            $query->where('prodi_id', $user->prodi_id);
+        }
+
+        $alumnis = $query->get();
 
         $data = [
             'judul' => 'Daftar Akun Login Tracer Study Alumni',
             'tanggal_cetak' => now()->format('d F Y'),
-            'alumnis' => $alumnis
+            'alumnis' => $alumnis,
         ];
 
         // Memanggil template tampilan PDF (file blade-nya akan kita buat nanti)
         $pdf = Pdf::loadView('laporan.akun_alumni_pdf', $data);
+
+        AuditLog::catat('Mengekspor daftar akun alumni', 'alumni', null);
 
         return $pdf->download('Daftar_Akun_Alumni.pdf');
     }
@@ -189,7 +264,7 @@ class AlumniManagementController extends Controller
     {
         // Validasi file yang diupload harus berupa excel/csv
         $validator = Validator::make($request->all(), [
-            'file_excel' => 'required|mimes:xlsx,xls,csv|max:2048'
+            'file_excel' => 'required|mimes:xlsx,xls,csv|max:2048',
         ]);
 
         if ($validator->fails()) {
@@ -197,21 +272,27 @@ class AlumniManagementController extends Controller
         }
 
         try {
-            $import = new AlumniImport;
+            $user = Auth::user();
+            $prodiId = $user && $user->role && $user->role->nama_role === 'Admin Prodi'
+                ? (int) $user->prodi_id
+                : null;
+            $import = new AlumniImport($prodiId);
             Excel::import($import, $request->file('file_excel'));
+
+            AuditLog::catat('Import data alumni', 'alumni', null);
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Proses import alumni selesai.',
                 'imported' => $import->getImportedCount(),
-                'skipped' => $import->getSkippedCount()
+                'skipped' => $import->getSkippedCount(),
             ], 200);
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal mengimpor data. Pastikan format kolom Excel sesuai template.',
-                'error_detail' => $e->getMessage()
+                'error_detail' => $e->getMessage(),
             ], 500);
         }
     }
@@ -227,15 +308,14 @@ class AlumniManagementController extends Controller
         }
 
         $alumni = $query->find($id);
-        
-        if (!$alumni) {
+
+        if (! $alumni) {
             return response()->json(['message' => 'Data Alumni tidak ditemukan'], 404);
         }
 
         return response()->json([
-            'status' => 'success', 
-            'data' => $alumni
+            'status' => 'success',
+            'data' => $alumni,
         ], 200);
     }
-
 }

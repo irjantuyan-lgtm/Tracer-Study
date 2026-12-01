@@ -3,9 +3,36 @@ import { Role } from "../types";
 import { roles } from "../data";
 import { Button, Icon } from "../components/common";
 
+<<<<<<< HEAD
 const campusPhoto = "/uhnsugriwa.png";
 const logoImg = "/logo_saintek.png";
 const logoUHN = "/logouhn.png";
+=======
+const campusPhoto = "/senja.jpeg";
+
+function LoginBrand() {
+  return (
+    <div className="login-brand">
+      <div className="login-brand-images">
+        <img
+          src="/logo_uhn.png"
+          alt="Logo Universitas HKBP Nommensen"
+          className="login-brand-uhn"
+        />
+        <img
+          src="/logo_saintek.png"
+          alt="Logo Fakultas Sains dan Teknologi"
+          className="login-brand-saintek"
+        />
+      </div>
+      <div className="login-brand-text">
+        <strong>FAST UHN</strong>
+        <small>Tracer Study</small>
+      </div>
+    </div>
+  );
+}
+>>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
@@ -16,13 +43,28 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const handleRoleSelect = (selectedRole: Role) => {
+    setRole(selectedRole);
+    if (selectedRole === "alumni") {
+      if (loginId === "superadmin") {
+        setLoginId("putrayasamd80@gmail.com");
+      }
+      setPassword("123456");
+    } else if (selectedRole === "super") {
+      if (
+        loginId === "putrayasamd80@gmail.com" ||
+        loginId === "dewa.aditya@email.com" ||
+        loginId === "42100001" ||
+        loginId === "42100002"
+      ) {
+        setLoginId("superadmin");
+      }
+      setPassword("password123");
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-
-    if (role === "alumni") {
-      onLogin("alumni");
-      return;
-    }
 
     try {
       setLoading(true);
@@ -43,12 +85,16 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       const json = await response.json();
 
       if (!response.ok) {
-        setError(json.message || "Username atau password salah");
+        setError(json.message || "Username/NIM atau password salah");
         return;
       }
 
       localStorage.setItem("token", json.data.access_token);
       localStorage.setItem("role", role);
+      localStorage.setItem("portal", role === "alumni" ? "alumni" : "admin");
+      if (json.data.user?.alumni) {
+        localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
+      }
       onLogin(role);
     } catch (err) {
       setError("Gagal terhubung ke server");
@@ -66,6 +112,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
           <div className="visual-overlay" />
           <div className="visual-content">
+<<<<<<< HEAD
             <div className="visual-logos">
               <img
                 src={logoImg}
@@ -78,6 +125,9 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                 style={{ height: "52px", objectFit: "contain" }}
               />
             </div>
+=======
+            <LoginBrand />
+>>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
             <div className="visual-copy">
               <p className="visual-description">
                 Data alumni yang akurat membantu kampus menciptakan masa depan
@@ -92,11 +142,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
           <form className="login-form" onSubmit={submit}>
             {/* logo mobile */}
             <div className="mobile-brand">
-              <img
-                src={logoImg}
-                alt="Logo FAST UHN"
-                style={{ height: "40px", objectFit: "contain" }}
-              />
+              <LoginBrand />
             </div>
 
             {/* welcome icon + judul */}
@@ -184,7 +230,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                     type="button"
                     key={item}
                     className={role === item ? "active" : ""}
-                    onClick={() => setRole(item)}
+                    onClick={() => handleRoleSelect(item)}
                   >
                     <b>{roles[item].short}</b>
                     <span>{roles[item].label}</span>

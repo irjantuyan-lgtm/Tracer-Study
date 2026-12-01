@@ -233,7 +233,9 @@ export function AlumniView({
                 rows.map((a, i) => {
                   const status = a.status_alumni || "Aktif";
                   const photoUrl = a.foto_profil
-                    ? `/storage/${a.foto_profil}`
+                    ? a.foto_profil.startsWith("/")
+                      ? a.foto_profil
+                      : `/${a.foto_profil}`
                     : "";
 
                   return (
@@ -245,6 +247,15 @@ export function AlumniView({
                             <img
                               src={photoUrl}
                               alt={`Foto ${a.nama_lengkap}`}
+                              style={{
+                                width: "32px",
+                                height: "32px",
+                                borderRadius: "50%",
+                                objectFit: "cover",
+                              }}
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = "none";
+                              }}
                             />
                           ) : (
                             <span>

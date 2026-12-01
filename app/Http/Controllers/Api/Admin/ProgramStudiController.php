@@ -7,6 +7,8 @@ use App\Models\ProgramStudi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AuditLog;
+use Illuminate\Support\Facades\DB;
 
 class ProgramStudiController extends Controller
 {
@@ -46,7 +48,8 @@ class ProgramStudiController extends Controller
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $prodi = ProgramStudi::create($request->all());
+        $prodi = ProgramStudi::create($validator->validated());
+        AuditLog::catat('Menambah program studi', 'program_studi', $prodi->id);
         return response()->json(['status' => 'success', 'message' => 'Prodi berhasil ditambahkan', 'data' => $prodi], 201);
     }
 
@@ -89,7 +92,8 @@ class ProgramStudiController extends Controller
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $prodi->update($request->all());
+        $prodi->update($validator->validated());
+        AuditLog::catat('Mengubah program studi', 'program_studi', $prodi->id);
         return response()->json(['status' => 'success', 'message' => 'Prodi berhasil diupdate', 'data' => $prodi], 200);
     }
 
@@ -107,7 +111,20 @@ class ProgramStudiController extends Controller
         $prodi = ProgramStudi::find($id);
         if (!$prodi) return response()->json(['message' => 'Program Studi tidak ditemukan'], 404);
 
+        $hasRelatedData = $prodi->alumni()->exists()
+            || $prodi->dosen()->exists()
+            || $prodi->users()->exists()
+            || DB::table('periode_tracer')->where('prodi_id', $prodi->id)->exists()
+            || DB::table('instrumen_template')->where('prodi_id', $prodi->id)->exists();
+
+        if ($hasRelatedData) {
+            return response()->json([
+                'message' => 'Program studi tidak dapat dihapus karena masih memiliki data terkait.'
+            ], 409);
+        }
+
         $prodi->delete();
+        AuditLog::catat('Menghapus program studi', 'program_studi', (int) $id);
         return response()->json(['status' => 'success', 'message' => 'Prodi berhasil dihapus'], 200);
     }
 }

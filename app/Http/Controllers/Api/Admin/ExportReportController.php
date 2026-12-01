@@ -8,6 +8,7 @@ use App\Models\PeriodeTracer;
 use App\Models\Alumni;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AuditLog;
 
 class ExportReportController extends Controller
 {
@@ -52,6 +53,8 @@ class ExportReportController extends Controller
 
         // 4. Panggil view PDF
         $pdf = Pdf::loadView('laporan.progres_pdf', $data);
+
+        AuditLog::catat('Mengekspor laporan progres', 'periode_tracer', $periodeAktif->id);
 
         return $pdf->download('Laporan_Progres_Tracer_Study.pdf');
     }

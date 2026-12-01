@@ -27,7 +27,10 @@ class DosenController extends Controller
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'required|exists:program_studi,id',
             'nidn' => 'required|unique:dosen,nidn',
-            'nama_lengkap' => 'required|string|max:150'
+            'nama_lengkap' => 'required|string|max:150',
+            'email' => 'nullable|email|max:100',
+            'no_telepon' => 'nullable|string|max:20',
+            'status_dosen' => 'nullable|in:Aktif,Non-Aktif'
         ]);
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
@@ -37,7 +40,7 @@ class DosenController extends Controller
             return response()->json(['message' => 'Anda hanya boleh menambah dosen pada program studi Anda sendiri'], 403);
         }
 
-        $dosen = Dosen::create($request->all());
+        $dosen = Dosen::create($validator->validated());
         \App\Models\AuditLog::catat('Menambah dosen', 'dosen', $dosen->id);
         return response()->json(['status' => 'success', 'message' => 'Dosen berhasil ditambahkan', 'data' => $dosen], 201);
     }
@@ -71,12 +74,21 @@ class DosenController extends Controller
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'exists:program_studi,id',
             'nidn' => 'unique:dosen,nidn,' . $id,
-            'nama_lengkap' => 'string|max:150'
+            'nama_lengkap' => 'string|max:150',
+            'email' => 'nullable|email|max:100',
+            'no_telepon' => 'nullable|string|max:20',
+            'status_dosen' => 'nullable|in:Aktif,Non-Aktif'
         ]);
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $dosen->update($request->all());
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && isset($request->prodi_id)
+            && (int) $request->prodi_id !== (int) $user->prodi_id) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan dosen ke program studi lain'], 403);
+        }
+
+        $dosen->update($validator->validated());
         \App\Models\AuditLog::catat('Mengubah dosen', 'dosen', $dosen->id);
         return response()->json(['status' => 'success', 'message' => 'Dosen berhasil diupdate', 'data' => $dosen], 200);
     }

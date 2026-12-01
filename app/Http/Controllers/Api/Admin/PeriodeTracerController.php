@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PeriodeTracer;
+use App\Models\InstrumenTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use App\Models\AuditLog;
@@ -43,12 +44,23 @@ class PeriodeTracerController extends Controller
             return response()->json(['message' => 'Anda hanya boleh mengelola periode pada program studi Anda sendiri'], 403);
         }
 
-        // Jika periode baru diset 'Aktif', matikan periode lama menjadi 'Ditutup' (bukan Selesai)
-        if ($request->status === 'Aktif') {
-            PeriodeTracer::where('status', 'Aktif')->update(['status' => 'Ditutup']);
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && InstrumenTemplate::whereKey($request->instrumen_snapshot_id)
+                ->whereNotNull('prodi_id')
+                ->where('prodi_id', '!=', $user->prodi_id)
+                ->exists()) {
+            return response()->json(['message' => 'Instrumen kuesioner bukan milik program studi Anda'], 403);
         }
 
-        $periode = PeriodeTracer::create($request->all());
+        // Jika periode baru diset 'Aktif', matikan periode lama menjadi 'Ditutup' (bukan Selesai)
+        if ($request->status === 'Aktif') {
+            PeriodeTracer::where('prodi_id', $request->prodi_id)
+                ->where('status', 'Aktif')
+                ->update(['status' => 'Ditutup']);
+        }
+
+        $periode = PeriodeTracer::create($validator->validated());
+        AuditLog::catat('Membuat periode tracer', 'periode_tracer', $periode->id);
         return response()->json(['status' => 'success', 'message' => 'Periode berhasil dibuat', 'data' => $periode], 201);
     }
 
@@ -85,7 +97,10 @@ class PeriodeTracerController extends Controller
         if (!$periode) return response()->json(['message' => 'Periode tidak ditemukan'], 404);
 
         if ($request->status === 'Aktif') {
-            PeriodeTracer::where('id', '!=', $periode_id)->where('status', 'Aktif')->update(['status' => 'Ditutup']);
+            PeriodeTracer::where('prodi_id', $periode->prodi_id)
+                ->where('id', '!=', $periode_id)
+                ->where('status', 'Aktif')
+                ->update(['status' => 'Ditutup']);
         }
 
         $periode->update(['status' => $request->status]);
@@ -124,7 +139,22 @@ class PeriodeTracerController extends Controller
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $periode->update($request->all());
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && isset($request->prodi_id)
+            && (int) $request->prodi_id !== (int) $user->prodi_id) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan periode ke program studi lain'], 403);
+        }
+
+        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && isset($request->instrumen_snapshot_id)
+            && InstrumenTemplate::whereKey($request->instrumen_snapshot_id)
+                ->whereNotNull('prodi_id')
+                ->where('prodi_id', '!=', $user->prodi_id)
+                ->exists()) {
+            return response()->json(['message' => 'Instrumen kuesioner bukan milik program studi Anda'], 403);
+        }
+
+        $periode->update($validator->validated());
         
         // Memanggil fungsi pencatat log
         AuditLog::catat("Mengubah data detail periode '{$periode->nama_periode}'", 'periode_tracer', $periode->id);
@@ -148,6 +178,12 @@ class PeriodeTracerController extends Controller
 
         $periode = $query->find($id);
         if (!$periode) return response()->json(['message' => 'Periode tidak ditemukan'], 404);
+
+        if ($periode->respons()->exists()) {
+            return response()->json([
+                'message' => 'Periode tidak dapat dihapus karena sudah memiliki respons kuesioner. Tutup atau arsipkan periode sebagai gantinya.'
+            ], 409);
+        }
 
         $namaPeriode = $periode->nama_periode; // Simpan nama sebelum dihapus untuk log
         

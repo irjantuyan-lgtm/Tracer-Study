@@ -45,22 +45,27 @@ function getSavedRole(): Role {
   return "super";
 }
 
-export default function App() {
-  const isAlumniUrl =
-    typeof window !== "undefined" &&
-    (window.location.pathname.startsWith("/alumni") ||
-      new URLSearchParams(window.location.search).get("portal") === "alumni");
+function getSavedPortal(): "admin" | "alumni" {
+  if (typeof window === "undefined") return "admin";
+  const urlPortal = new URLSearchParams(window.location.search).get("portal");
+  if (urlPortal === "alumni" || urlPortal === "admin") return urlPortal;
+  if (window.location.pathname.startsWith("/alumni")) return "alumni";
+  const savedRole = localStorage.getItem("role");
+  if (savedRole === "alumni") return "alumni";
+  const savedPortal = localStorage.getItem("portal");
+  if (savedPortal === "alumni" || savedPortal === "admin") return savedPortal;
+  return "admin";
+}
 
+export default function App() {
   const hasToken =
     typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+  const savedRole = getSavedRole();
+  const initialPortal = getSavedPortal();
 
-  const [portal, setPortal] = useState<"admin" | "alumni">(() =>
-    isAlumniUrl ? "alumni" : "admin"
-  );
-  const [loggedIn, setLoggedIn] = useState(() => isAlumniUrl || hasToken);
-  const [role, setRole] = useState<Role>(() =>
-    isAlumniUrl ? "alumni" : getSavedRole()
-  );
+  const [portal, setPortal] = useState<"admin" | "alumni">(() => initialPortal);
+  const [loggedIn, setLoggedIn] = useState(() => hasToken);
+  const [role, setRole] = useState<Role>(() => savedRole);
   const [page, setPage] = useState<Page>(() => getPageFromHash());
   const [detail, setDetail] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -98,11 +103,20 @@ export default function App() {
   if (portal === "alumni") {
     return (
       <AlumniApp
-        initialLoggedIn={loggedIn && role === "alumni"}
+        initialLoggedIn={loggedIn && (role === "alumni" || savedRole === "alumni")}
         onLogout={() => {
+          localStorage.removeItem("token");
+          localStorage.removeItem("role");
+          localStorage.removeItem("alumni_data");
+          localStorage.removeItem("portal");
+          localStorage.removeItem("alumni_active_page");
           setLoggedIn(false);
           setPortal("admin");
           setRole("super");
+        }}
+        onSwitchPortal={() => {
+          setPortal("admin");
+          localStorage.setItem("portal", "admin");
         }}
       />
     );
@@ -116,11 +130,18 @@ export default function App() {
             setRole("alumni");
             setPortal("alumni");
             setLoggedIn(true);
+            localStorage.setItem("portal", "alumni");
+            localStorage.setItem("role", "alumni");
           } else {
             setRole(selectedRole);
             setPortal("admin");
             setLoggedIn(true);
+<<<<<<< HEAD
             changePage("dashboard");
+=======
+            localStorage.setItem("portal", "admin");
+            localStorage.setItem("role", selectedRole);
+>>>>>>> e2306fe7e8cdf8052a6859a50345a3e5e170265c
           }
         }}
       />
