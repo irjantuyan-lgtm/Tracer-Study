@@ -57,7 +57,7 @@ class KuesionerSubmissionController extends Controller
 
         $respons = Respons::where('alumni_id', $alumni->id)
             ->where('periode_id', $periode->id)
-            ->with(['jawabanDetails.pertanyaan'])
+            ->with(['jawabanDetails.pertanyaan', 'permohonanRevisi'])
             ->first();
 
         return response()->json([

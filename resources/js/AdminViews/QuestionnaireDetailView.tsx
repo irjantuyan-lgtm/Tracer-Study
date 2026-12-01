@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { Role } from "../types";
-import { questions } from "../data";
+import { useEffect, useState } from "react";
+import { PeriodeApiItem, PertanyaanApiItem, Role } from "../types";
 import { PageIntro, Button, TableActions, Icon } from "../components/common";
 
 export function QuestionnaireDetailView({
@@ -10,15 +9,74 @@ export function QuestionnaireDetailView({
   openImport,
   openEdit,
   role,
+  periode,
+  refreshKey = 0,
 }: {
   back: () => void;
   openModal: () => void;
   notify: (s: string) => void;
-  openImport: () => void;
-  openEdit: (name: string) => void;
+  openImport: (instrumenId: number) => void;
+  openEdit: (question: PertanyaanApiItem) => void;
   role: Role;
+  periode: PeriodeApiItem;
+  refreshKey?: number;
 }) {
   const [tab, setTab] = useState("questions");
+  const [questions, setQuestions] = useState<PertanyaanApiItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchQuestions = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(`/api/kuesioner/${periode.instrumen_snapshot_id}/pertanyaan`, {
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setError(json.message || "Gagal memuat pertanyaan kuesioner.");
+        return;
+      }
+      setQuestions(Array.isArray(json.data) ? json.data : []);
+    } catch {
+      setError("Gagal terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchQuestions();
+  }, [periode.instrumen_snapshot_id, refreshKey]);
+
+  const deleteQuestion = async (question: PertanyaanApiItem) => {
+    if (!window.confirm(`Hapus pertanyaan "${question.teks_pertanyaan}"?`)) return;
+
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(`/api/pertanyaan/${question.id}`, {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        notify(json.message || "Gagal menghapus pertanyaan.");
+        return;
+      }
+      notify(json.message || "Pertanyaan berhasil dihapus.");
+      fetchQuestions();
+    } catch {
+      notify("Gagal terhubung ke server.");
+    }
+  };
 
   return (
     <>
@@ -27,9 +85,9 @@ export function QuestionnaireDetailView({
       </div>
       <PageIntro
         eyebrow="KUESIONER AKTIF"
-        title="Kuesioner Tracer Study 2025"
-        description="Periode 2025–2026 · Diperbarui 12 Januari 2026"
-        action={<b className="badge success large">Aktif</b>}
+        title={periode.nama_periode}
+        description={`${periode.tahun_periode} · ${periode.program_studi?.nama_prodi || `Prodi #${periode.prodi_id}`}`}
+        action={<b className={`badge ${periode.status === "Aktif" ? "success" : "info"} large`}>{periode.status}</b>}
       />
       <div className="tabs">
         <button
@@ -42,7 +100,7 @@ export function QuestionnaireDetailView({
           className={tab === "questions" ? "active" : ""}
           onClick={() => setTab("questions")}
         >
-          Pertanyaan <span>5</span>
+          Pertanyaan <span>{questions.length}</span>
         </button>
         <button
           className={tab === "settings" ? "active" : ""}
@@ -62,7 +120,7 @@ export function QuestionnaireDetailView({
               <b className="badge info large">Mode Lihat</b>
             ) : (
               <div className="action-row">
-                <Button variant="secondary" icon="upload" onClick={openImport}>
+                <Button variant="secondary" icon="upload" onClick={() => openImport(periode.instrumen_snapshot_id)}>
                   Import Excel
                 </Button>
                 <Button icon="plus" onClick={openModal}>
@@ -83,23 +141,29 @@ export function QuestionnaireDetailView({
                 </tr>
               </thead>
               <tbody>
-                {questions.map((q, i) => (
-                  <tr key={q[1]}>
-                    <td>0{i + 1}</td>
+                {loading ? (
+                  <tr><td colSpan={role === "faculty" ? 4 : 5}>Memuat pertanyaan...</td></tr>
+                ) : error ? (
+                  <tr><td colSpan={role === "faculty" ? 4 : 5}>{error}</td></tr>
+                ) : questions.length === 0 ? (
+                  <tr><td colSpan={role === "faculty" ? 4 : 5}>Belum ada pertanyaan.</td></tr>
+                ) : questions.map((question) => (
+                  <tr key={question.id}>
+                    <td>{String(question.urutan).padStart(2, "0")}</td>
                     <td>
-                      <b className="type-pill">{q[0]}</b>
+                      <b className="type-pill">{question.tipe_jawaban}</b>
                     </td>
-                    <td className="question-cell">{q[1]}</td>
+                    <td className="question-cell">{question.teks_pertanyaan}</td>
                     <td>
-                      <span className={q[2] === "Ya" ? "required" : "optional"}>
-                        {q[2]}
+                      <span className={question.is_wajib ? "required" : "optional"}>
+                        {question.is_wajib ? "Ya" : "Tidak"}
                       </span>
                     </td>
                     {role !== "faculty" && (
                       <td>
                         <TableActions
-                          onEdit={() => openEdit(q[1])}
-                          onDelete={() => notify("Pertanyaan dihapus")}
+                          onEdit={() => openEdit(question)}
+                          onDelete={() => deleteQuestion(question)}
                         />
                       </td>
                     )}

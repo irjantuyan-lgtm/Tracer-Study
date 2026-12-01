@@ -11,7 +11,7 @@ export function QuestionnairesView({
   role,
   refreshKey = 0,
 }: {
-  openDetail: () => void;
+  openDetail: (period: PeriodeApiItem) => void;
   openModal: () => void;
   openImport: (instrumenId?: number) => void;
   openEdit: (item: PeriodeApiItem) => void;
@@ -207,7 +207,7 @@ export function QuestionnairesView({
                       </div>
                     </td>
                     <td>
-                      <button className="questionnaire-link" onClick={openDetail}>
+                      <button className="questionnaire-link" onClick={() => openDetail(q)}>
                         {q.nama_periode}
                         <small>
                           Instrumen #{q.instrumen_snapshot_id}

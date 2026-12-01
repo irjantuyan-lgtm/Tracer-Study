@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Page, Role, ModalData } from "./types";
+import { Page, Role, ModalData, PeriodeApiItem, PertanyaanApiItem } from "./types";
 import { nav } from "./data";
 import { Icon, Modal } from "./components/common";
 import { Sidebar, Header } from "./components/layout";
@@ -67,7 +67,8 @@ export default function App() {
   const [loggedIn, setLoggedIn] = useState(() => hasToken);
   const [role, setRole] = useState<Role>(() => savedRole);
   const [page, setPage] = useState<Page>(() => getPageFromHash());
-  const [detail, setDetail] = useState(false);
+  const [detailPeriod, setDetailPeriod] = useState<PeriodeApiItem | null>(null);
+  const detail = detailPeriod !== null;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modal, setModal] = useState<null | ModalData>(null);
   const [alumniRefreshKey, setAlumniRefreshKey] = useState(0);
@@ -79,7 +80,7 @@ export default function App() {
   useEffect(() => {
     const handleHashChange = () => {
       setPage(getPageFromHash());
-      setDetail(false);
+      setDetailPeriod(null);
     };
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
@@ -92,7 +93,7 @@ export default function App() {
 
   const changePage = (next: Page) => {
     setPage(next);
-    setDetail(false);
+    setDetailPeriod(null);
     if (window.location.hash !== `#/${next}`) {
       window.location.hash = `#/${next}`;
     }
@@ -163,7 +164,7 @@ export default function App() {
           setLoggedIn(false);
           setPage("dashboard");
           window.location.hash = "";
-          setDetail(false);
+          setDetailPeriod(null);
           setModal(null);
           setMobileOpen(false);
         }}
@@ -207,7 +208,7 @@ export default function App() {
 
           {page === "questionnaires" && !detail && (
             <QuestionnairesView
-              openDetail={() => setDetail(true)}
+              openDetail={(period) => setDetailPeriod(period)}
               refreshKey={questionnaireRefreshKey}
               openModal={() =>
                 setModal({
@@ -239,22 +240,33 @@ export default function App() {
 
           {page === "questionnaires" && detail && (
             <QuestionnaireDetailView
-              back={() => setDetail(false)}
+              periode={detailPeriod!}
+              refreshKey={questionnaireRefreshKey}
+              back={() => setDetailPeriod(null)}
               openModal={() =>
-                setModal({ title: "Tambah Pertanyaan", type: "question" })
+                setModal({
+                  title: "Tambah Pertanyaan",
+                  type: "question",
+                  instrumenId: detailPeriod!.instrumen_snapshot_id,
+                  onSuccess: () => setQuestionnaireRefreshKey((key) => key + 1),
+                })
               }
               notify={notify}
-              openImport={() =>
+              openImport={(instrumenId) =>
                 setModal({
                   title: "Import Pertanyaan Excel",
                   type: "import",
-                  instrumenId: 1,
+                  instrumenId,
+                  onSuccess: () => setQuestionnaireRefreshKey((key) => key + 1),
                 })
               }
-              openEdit={(name) =>
+              openEdit={(question: PertanyaanApiItem) =>
                 setModal({
-                  title: `Edit Pertanyaan — ${name}`,
+                  title: `Edit Pertanyaan — ${question.teks_pertanyaan}`,
                   type: "question",
+                  instrumenId: detailPeriod!.instrumen_snapshot_id,
+                  pertanyaan: question,
+                  onSuccess: () => setQuestionnaireRefreshKey((key) => key + 1),
                 })
               }
               role={role}

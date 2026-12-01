@@ -291,9 +291,6 @@ const submit = async (e: FormEvent) => {
       setFormError("Gagal terhubung ke server");
     } finally {
       setSubmitting(false);
-      <input type="file" accept=".xlsx,.xls"
-        onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-      />
     }
     return;
   }
@@ -782,24 +779,51 @@ return (
         </>
       ) : type === "question" ? (
         <>
+          {formError && <p className="form-error">{formError}</p>}
           <label>
             Jenis pertanyaan
-            <select>
-              <option>Pilihan Ganda</option>
-              <option>Isian Singkat</option>
-              <option>Skala</option>
+            <select value={questionType} onChange={(event) => setQuestionType(event.target.value)}>
+              <option value="pilihan_ganda">Pilihan Ganda</option>
+              <option value="isian_singkat">Isian Singkat</option>
+              <option value="isian_panjang">Isian Panjang</option>
+              <option value="skala">Skala</option>
             </select>
           </label>
           <label>
             Pertanyaan
             <textarea
               required
+              value={questionText}
+              onChange={(event) => setQuestionText(event.target.value)}
               placeholder="Tuliskan pertanyaan..."
               autoFocus
             />
           </label>
+          <label>
+            Pilihan jawaban (satu pilihan per baris)
+            <textarea
+              value={questionOptions}
+              onChange={(event) => setQuestionOptions(event.target.value)}
+              placeholder="Pilihan A\nPilihan B"
+              disabled={questionType.startsWith("isian")}
+            />
+          </label>
+          <label>
+            Urutan
+            <input
+              type="number"
+              min={1}
+              required
+              value={questionOrder}
+              onChange={(event) => setQuestionOrder(event.target.value)}
+            />
+          </label>
           <label className="check-label">
-            <input type="checkbox" defaultChecked /> Wajib diisi oleh alumni
+            <input
+              type="checkbox"
+              checked={questionRequired}
+              onChange={(event) => setQuestionRequired(event.target.checked)}
+            /> Wajib diisi oleh alumni
           </label>
         </>
       ) : (
