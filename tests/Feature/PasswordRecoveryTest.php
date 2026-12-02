@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -13,6 +14,16 @@ use Tests\TestCase;
 class PasswordRecoveryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_reset_link_is_not_reported_as_sent_when_mail_is_only_logged(): void
+    {
+        Config::set('mail.default', 'log');
+
+        $this->postJson('/api/forgot-password', [
+            'email' => 'alumni@example.test',
+        ])->assertServiceUnavailable()
+            ->assertJsonPath('message', 'Pengiriman email belum dikonfigurasi. Atur MAIL_MAILER dan kredensial penyedia email terlebih dahulu.');
+    }
 
     public function test_reset_links_are_sent_to_all_allowed_roles(): void
     {

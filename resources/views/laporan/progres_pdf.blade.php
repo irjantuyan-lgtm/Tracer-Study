@@ -16,6 +16,7 @@
     <h1>{{ $judul }}</h1>
     <div class="meta">
         Periode: {{ $periode }}<br>
+        Program Studi: {{ $program_studi }}<br>
         Tanggal cetak: {{ $tanggal_cetak }}
     </div>
 

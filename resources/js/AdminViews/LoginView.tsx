@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Role } from "../types";
-import { roles } from "../data";
 import { Button, Icon } from "../components/common";
+import { roleFromServer } from "../utils/auth";
 
 const campusPhoto = "/uhnsugriwa.png";
 
@@ -30,32 +30,13 @@ function LoginBrand() {
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
-  const [role, setRole] = useState<Role>("super");
-
-  const [loginId, setLoginId] = useState("superadmin");
-  const [password, setPassword] = useState("password123");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const handleRoleSelect = (selectedRole: Role) => {
-    setRole(selectedRole);
-    if (selectedRole === "alumni") {
-      if (loginId === "superadmin") {
-        setLoginId("putrayasamd80@gmail.com");
-      }
-      setPassword("123456");
-    } else if (selectedRole === "super") {
-      if (
-        loginId === "putrayasamd80@gmail.com" ||
-        loginId === "dewa.aditya@email.com" ||
-        loginId === "42100001" ||
-        loginId === "42100002"
-      ) {
-        setLoginId("superadmin");
-      }
-      setPassword("password123");
-    }
-  };
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -83,20 +64,55 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
         return;
       }
 
+      const actualRole = roleFromServer(json.data?.user?.role?.nama_role);
+      if (!actualRole) {
+        setError("Role akun tidak dikenali. Hubungi administrator.");
+        return;
+      }
+
       localStorage.setItem("token", json.data.access_token);
-      localStorage.setItem("role", role);
-      localStorage.setItem("portal", role === "alumni" ? "alumni" : "admin");
+      localStorage.setItem("role", actualRole);
+      localStorage.setItem("portal", actualRole === "alumni" ? "alumni" : "admin");
       if (json.data.user?.alumni) {
         localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
       }
-      onLogin(role);
-    } catch (err) {
+      onLogin(actualRole);
+    } catch {
       setError("Gagal terhubung ke server");
     } finally {
       setLoading(false);
     }
   };
 
+  const submitForgotPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setForgotMessage("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/forgot-password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const json = await response.json();
+
+      if (!response.ok) {
+        setError(json.message || "Gagal mengirim permintaan reset kata sandi.");
+        return;
+      }
+
+      setForgotMessage(json.message || "Jika email terdaftar, tautan reset akan dikirim.");
+    } catch {
+      setError("Gagal terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
+  };
   return (
     <main className="login-page">
       <section className="login-shell">
@@ -118,6 +134,42 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
         {/* form block */}
         <div className="login-form-wrap">
+          {forgotPassword ? (
+            <form className="login-form" onSubmit={submitForgotPassword}>
+              <div className="mobile-brand">
+                <LoginBrand />
+              </div>
+              <h2>Lupa kata sandi?</h2>
+              <p className="muted">Masukkan email akun untuk menerima tautan reset.</p>
+              <label>
+                Email akun
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={forgotEmail}
+                  onChange={(event) => setForgotEmail(event.target.value)}
+                  placeholder="nama@kampus.ac.id"
+                />
+              </label>
+              {error && <p role="alert" style={{ color: "#dc2626" }}>{error}</p>}
+              {forgotMessage && <p role="status">{forgotMessage}</p>}
+              <Button type="submit" className="full-button" disabled={loading}>
+                {loading ? "Mengirim..." : "Kirim tautan reset"}
+              </Button>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setForgotPassword(false);
+                  setError("");
+                  setForgotMessage("");
+                }}
+              >
+                Kembali ke login
+              </button>
+            </form>
+          ) : (
           <form className="login-form" onSubmit={submit}>
             {/* logo mobile */}
             <div className="mobile-brand">
@@ -200,30 +252,22 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
               </div>
             </label>
 
-            {/* role picker */}
-            <fieldset className="role-picker">
-              <legend>Masuk sebagai</legend>
-              <div>
-                {(Object.keys(roles) as Role[]).map((item) => (
-                  <button
-                    type="button"
-                    key={item}
-                    className={role === item ? "active" : ""}
-                    onClick={() => handleRoleSelect(item)}
-                  >
-                    <b>{roles[item].short}</b>
-                    <span>{roles[item].label}</span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <p className="muted">Hak akses dashboard mengikuti role akun yang terdaftar.</p>
 
             {/* forgot + remember */}
             <div className="form-options">
               <label className="check-label">
                 <input type="checkbox" defaultChecked /> Ingat saya
               </label>
-              <button type="button" className="link-button">
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setForgotEmail(loginId.includes("@") ? loginId : "");
+                  setForgotPassword(true);
+                  setError("");
+                }}
+              >
                 Lupa kata sandi?
               </button>
             </div>
@@ -241,6 +285,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
               <span className="status-dot" /> Sistem beroperasi dengan normal
             </p>
           </form>
+          )}
         </div>
       </section>
     </main>

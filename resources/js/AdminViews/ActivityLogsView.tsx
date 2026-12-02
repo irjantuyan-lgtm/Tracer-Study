@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AuditLogApiItem } from "../types";
 import { PageIntro, Button, Toolbar } from "../components/common";
+import { formatDateTimeWita } from "../utils";
 
 export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
   const [search, setSearch] = useState("");
@@ -64,7 +65,7 @@ export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
       header.join(","),
       ...rows.map((r) =>
         [
-          r.waktu || "",
+          formatDateTimeWita(r.waktu),
           r.user || "-",
           r.aksi || "",
           r.tabel_terkait || "-",
@@ -148,7 +149,7 @@ export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
               ) : (
                 rows.map((row) => (
                   <tr key={row.id}>
-                    <td>{row.waktu || "-"}</td>
+                    <td>{formatDateTimeWita(row.waktu)}</td>
                     <td>
                       <strong>{row.user || "Sistem"}</strong>
                     </td>

@@ -3,16 +3,18 @@
 namespace App\Http\Controllers\Api\Alumni;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\PeriodeTracer;
-use App\Models\Respons;
-use App\Models\JawabanDetail;
-use App\Models\Pertanyaan;
 use App\Models\Alumni;
+use App\Models\AuditLog;
+use App\Models\JawabanDetail;
+use App\Models\PeriodeTracer;
+use App\Models\Pertanyaan;
+use App\Models\Respons;
+use App\Models\User;
+use Exception;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Exception;
 
 class KuesionerSubmissionController extends Controller
 {
@@ -20,7 +22,7 @@ class KuesionerSubmissionController extends Controller
     {
         return PeriodeTracer::query()
             ->where('prodi_id', $alumni->prodi_id)
-            ->where('status', 'Aktif')
+            ->currentlyOpen()
             ->latest('tanggal_mulai')
             ->first();
     }
@@ -30,13 +32,8 @@ class KuesionerSubmissionController extends Controller
     {
         $user = Auth::user();
         $alumni = $user ? $user->alumni : null;
-        if (!$alumni && $user) {
-            $alumni = Alumni::where('user_id', $user->id)
-                ->orWhere('email_kontak', $user->username)
-                ->first();
-        }
 
-        if (!$alumni) {
+        if (! $alumni) {
             return response()->json([
                 'status' => 'success',
                 'sudah_mengisi' => false,
@@ -46,7 +43,7 @@ class KuesionerSubmissionController extends Controller
         }
 
         $periode = $this->activePeriodFor($alumni);
-        if (!$periode) {
+        if (! $periode) {
             return response()->json([
                 'status' => 'success',
                 'sudah_mengisi' => false,
@@ -64,7 +61,7 @@ class KuesionerSubmissionController extends Controller
             'status' => 'success',
             'periode' => $periode,
             'sudah_mengisi' => $respons && $respons->status_pengisian === 'Terkirim',
-            'respons' => $respons
+            'respons' => $respons,
         ], 200);
     }
 
@@ -72,45 +69,62 @@ class KuesionerSubmissionController extends Controller
     public function getSoal()
     {
         $alumni = Alumni::where('user_id', Auth::id())->first();
-        if (!$alumni) {
+        if (! $alumni) {
             return response()->json(['message' => 'Profil alumni tidak ditemukan.'], 404);
         }
 
         $periode = $this->activePeriodFor($alumni);
-        if (!$periode) {
+        if (! $periode) {
             return response()->json(['message' => 'Belum ada periode tracer study aktif untuk program studi Anda.'], 404);
         }
 
         $pertanyaan = Pertanyaan::where('instrumen_id', $periode->instrumen_snapshot_id)->orderBy('urutan')->get();
-        
+
         return response()->json([
             'status' => 'success',
             'periode' => $periode,
-            'data' => $pertanyaan
+            'data' => $pertanyaan,
         ], 200);
+    }
+
+    public function riwayat()
+    {
+        $alumni = Alumni::query()
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $alumni) {
+            return response()->json(['message' => 'Profil alumni tidak ditemukan.'], 404);
+        }
+
+        $responses = Respons::query()
+            ->where('alumni_id', $alumni->id)
+            ->with(['periode', 'jawabanDetails.pertanyaan'])
+            ->latest('updated_at')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $responses,
+        ]);
     }
 
     // Submit Jawaban Kuesioner
     public function submitJawaban(Request $request)
     {
-        /** @var \App\Models\User $user */ 
+        /** @var User $user */
         $user = Auth::user();
-        $user->load('alumni'); 
-        
-        $alumni = $user->alumni;
-        if (!$alumni) {
-            $alumni = Alumni::where('user_id', $user->id)
-                ->orWhere('email_kontak', $user->username)
-                ->first();
-        }
+        $user->load('alumni');
 
-        if (!$alumni) {
+        $alumni = $user->alumni;
+
+        if (! $alumni) {
             return response()->json(['message' => 'Profil Alumni tidak ditemukan. Harap lengkapi biodata Anda pada Admin.'], 403);
         }
         $alumni_id = $alumni->id;
 
         $periode = $this->activePeriodFor($alumni);
-        if (!$periode) {
+        if (! $periode) {
             return response()->json(['message' => 'Belum ada periode tracer study aktif untuk program studi Anda.'], 404);
         }
 
@@ -118,7 +132,7 @@ class KuesionerSubmissionController extends Controller
         $validator = Validator::make($request->all(), [
             'jawaban' => 'required|array|min:1',
             'jawaban.*.pertanyaan_id' => 'required|exists:pertanyaan,id',
-            'jawaban.*.teks_jawaban' => 'required'
+            'jawaban.*.teks_jawaban' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -126,8 +140,8 @@ class KuesionerSubmissionController extends Controller
         }
 
         $respons = Respons::where('alumni_id', $alumni_id)
-                          ->where('periode_id', $periode->id)
-                          ->first();
+            ->where('periode_id', $periode->id)
+            ->first();
 
         if ($respons && $respons->status_pengisian === 'Terkirim') {
             return response()->json([
@@ -162,17 +176,17 @@ class KuesionerSubmissionController extends Controller
 
         DB::beginTransaction();
         try {
-            if (!$respons) {
+            if (! $respons) {
                 $respons = Respons::create([
                     'alumni_id' => $alumni_id,
                     'periode_id' => $periode->id,
                     'status_pengisian' => 'Terkirim',
-                    'waktu_kirim' => now()
+                    'waktu_kirim' => now(),
                 ]);
             } else {
                 $respons->update([
                     'status_pengisian' => 'Terkirim',
-                    'waktu_kirim' => now()
+                    'waktu_kirim' => now(),
                 ]);
                 JawabanDetail::where('respons_id', $respons->id)->delete();
             }
@@ -192,7 +206,7 @@ class KuesionerSubmissionController extends Controller
             DB::commit();
 
             if (class_exists('App\Models\AuditLog')) {
-                \App\Models\AuditLog::catat('Mengisi kuesioner tracer study', 'respons', $respons->id);
+                AuditLog::catat('Mengisi kuesioner tracer study', 'respons', $respons->id);
             }
 
             return response()->json([
@@ -201,16 +215,17 @@ class KuesionerSubmissionController extends Controller
                 'data' => [
                     'respons_id' => $respons->id,
                     'status_pengisian' => $respons->status_pengisian,
-                    'waktu_kirim' => $respons->waktu_kirim
-                ]
+                    'waktu_kirim' => $respons->waktu_kirim,
+                ],
             ], 200);
 
         } catch (Exception $e) {
             DB::rollBack();
+            report($e);
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal menyimpan jawaban.',
-                'error_detail' => $e->getMessage()
             ], 500);
         }
     }

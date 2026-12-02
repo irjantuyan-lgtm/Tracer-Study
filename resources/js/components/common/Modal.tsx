@@ -3,6 +3,7 @@ import {
   AlumniApiItem,
   DosenApiItem,
   PeriodeApiItem,
+  PegawaiApiItem,
   PertanyaanApiItem,
   ProdiApiItem,
   Role,
@@ -22,6 +23,7 @@ export interface ModalProps {
   alumni?: AlumniApiItem;
   periode?: PeriodeApiItem;
   dosen?: DosenApiItem;
+  pegawai?: PegawaiApiItem;
   prodi?: ProdiApiItem;
   userItem?: UserApiItem;
   pertanyaan?: PertanyaanApiItem;
@@ -44,6 +46,7 @@ export function Modal({
   alumni,
   periode,
   dosen,
+  pegawai,
   prodi,
   userItem,
   pertanyaan,
@@ -72,6 +75,7 @@ export function Modal({
     alumni?.prodi_id ? String(alumni.prodi_id) : "",
   );
   const [fotoProfil, setFotoProfil] = useState<File | null>(null);
+  const [alumniPassword, setAlumniPassword] = useState("");
   const [importFile, setImportFile] = useState<File | null>(null);
 
   // Periode / Questionnaire state
@@ -95,6 +99,10 @@ export function Modal({
   const [dirName, setDirName] = useState("");
   const [dirCode, setDirCode] = useState("");
   const [dirJenjang, setDirJenjang] = useState("S1");
+  const [dirUnit, setDirUnit] = useState(pegawai?.unit_kerja || "");
+  const [dirStatus, setDirStatus] = useState<PegawaiApiItem["status_pegawai"]>(
+    pegawai?.status_pegawai || "Aktif",
+  );
 
   // User state
   const [username, setUsername] = useState(userItem?.username || "");
@@ -125,6 +133,7 @@ export function Modal({
       );
       setProdiId(alumni?.prodi_id ? String(alumni.prodi_id) : "");
       setFotoProfil(null);
+      setAlumniPassword("");
     }
 
     if (type === "questionnaire") {
@@ -150,6 +159,11 @@ export function Modal({
         setDirName(prodi?.nama_prodi || "");
         setDirCode(prodi?.kode_prodi || "");
         setDirJenjang(prodi?.jenjang || "S1");
+      } else {
+        setDirName(pegawai?.nama_lengkap || "");
+        setDirCode(pegawai?.nip || "");
+        setDirUnit(pegawai?.unit_kerja || "");
+        setDirStatus(pegawai?.status_pegawai || "Aktif");
       }
     }
 
@@ -197,7 +211,7 @@ export function Modal({
       }
     })
     .catch(() => { });
-  }, [type, alumni, periode, dosen, prodi, userItem, pertanyaan, directoryType]);
+  }, [type, alumni, periode, dosen, pegawai, prodi, userItem, pertanyaan, directoryType]);
 
 if (isOpen !== undefined && !isOpen) {
   return null;
@@ -286,7 +300,12 @@ const submit = async (e: FormEvent) => {
           ? json.message || "Pertanyaan kuesioner berhasil diimpor"
           : `Import selesai: ${json.imported ?? 0} data berhasil, ${json.skipped ?? 0} dilewati`,
       );
-      handleClose();
+      const importErrors = Array.isArray(json.errors) ? json.errors.slice(0, 3) : [];
+      if (!instrumenId && importErrors.length > 0) {
+        setFormError(importErrors.join(" "));
+      } else {
+        handleClose();
+      }
     } catch {
       setFormError("Gagal terhubung ke server");
     } finally {
@@ -333,11 +352,6 @@ const submit = async (e: FormEvent) => {
 
   // ── CRUD Directory (Dosen & Program Studi) ─────────────────────
   if (type === "directory") {
-    if (directoryType === "employees") {
-      handleClose();
-      notify?.("Endpoint data pegawai belum tersedia di backend");
-      return;
-    }
     setSubmitting(true);
     setFormError("");
     try {
@@ -353,6 +367,16 @@ const submit = async (e: FormEvent) => {
           prodi_id: Number(prodiId),
           nidn: dirCode,
           nama_lengkap: dirName,
+        };
+      } else if (directoryType === "employees") {
+        const isUpdate = Boolean(isEdit && pegawai);
+        url = isUpdate ? `/api/pegawai/${pegawai!.id}` : "/api/pegawai";
+        method = isUpdate ? "PUT" : "POST";
+        payload = {
+          nip: dirCode,
+          nama_lengkap: dirName,
+          unit_kerja: dirUnit,
+          status_pegawai: dirStatus,
         };
       } else {
         const isUpdate = Boolean(isEdit && prodi);
@@ -479,6 +503,9 @@ const submit = async (e: FormEvent) => {
     formData.append("email", email);
     formData.append("tahun_lulus", tahunLulus);
     formData.append("prodi_id", prodiId);
+    if (!isEdit) {
+      formData.append("password", alumniPassword);
+    }
     if (fotoProfil) {
       formData.append("foto_profil", fotoProfil);
     }
@@ -671,6 +698,16 @@ return (
                   <option value="D4">D4</option>
                 </select>
               </label>
+            ) : directoryType === "employees" ? (
+              <label>
+                Unit Kerja
+                <input
+                  required
+                  value={dirUnit}
+                  onChange={(event) => setDirUnit(event.target.value)}
+                  placeholder="Contoh: Administrasi Akademik"
+                />
+              </label>
             ) : (
               <label>
                 Status
@@ -681,6 +718,18 @@ return (
               </label>
             )}
           </div>
+          {directoryType === "employees" && (
+            <label>
+              Status Pegawai
+              <select
+                value={dirStatus}
+                onChange={(event) => setDirStatus(event.target.value as PegawaiApiItem["status_pegawai"])}
+              >
+                <option value="Aktif">Aktif</option>
+                <option value="Non-Aktif">Nonaktif</option>
+              </select>
+            </label>
+          )}
           {directoryType === "lecturers" && (
             <label>
               Program Studi (Homebase)
@@ -750,6 +799,19 @@ return (
               placeholder="alumni@uhn.ac.id"
             />
           </label>
+          {!isEdit && (
+            <label>
+              Kata sandi awal (minimal 8 karakter)
+              <input
+                required
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                value={alumniPassword}
+                onChange={(event) => setAlumniPassword(event.target.value)}
+              />
+            </label>
+          )}
           <label>
             Program studi
             <select

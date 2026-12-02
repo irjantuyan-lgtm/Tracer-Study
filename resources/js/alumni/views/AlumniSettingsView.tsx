@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
 
@@ -7,8 +7,11 @@ export function AlumniSettingsView({
 }: {
   alumni?: AlumniData | null;
 }) {
-  const [email, setEmail] = useState(true);
-  const [reminder, setReminder] = useState(true);
+  const [email, setEmail] = useState(false);
+  const [reminder, setReminder] = useState(false);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesError, setPreferencesError] = useState("");
   const [toast, setToast] = useState("");
 
   // Modal ubah password
@@ -22,6 +25,75 @@ export function AlumniSettingsView({
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2800);
+  };
+
+  const loadPreferences = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setPreferencesError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/alumni/settings", {
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const json = await response.json();
+      if (!response.ok || !json.data) {
+        throw new Error(json.message || "Gagal memuat preferensi.");
+      }
+
+      setEmail(Boolean(json.data.notifikasi_email));
+      setReminder(Boolean(json.data.pengingat_kuesioner));
+      setPreferencesLoaded(true);
+      setPreferencesError("");
+    } catch (error) {
+      setPreferencesError(error instanceof Error ? error.message : "Gagal memuat preferensi.");
+    }
+  };
+
+  useEffect(() => {
+    void loadPreferences();
+  }, []);
+
+  const savePreferences = async (nextEmail: boolean, nextReminder: boolean) => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setPreferencesError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    setSavingPreferences(true);
+    setPreferencesError("");
+    try {
+      const response = await fetch("/api/alumni/settings", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          notifikasi_email: nextEmail,
+          pengingat_kuesioner: nextReminder,
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.data) {
+        throw new Error(json.message || "Gagal menyimpan preferensi.");
+      }
+
+      setEmail(Boolean(json.data.notifikasi_email));
+      setReminder(Boolean(json.data.pengingat_kuesioner));
+      showToast(json.message || "Preferensi berhasil disimpan.");
+    } catch (error) {
+      setPreferencesError(error instanceof Error ? error.message : "Gagal menyimpan preferensi.");
+    } finally {
+      setSavingPreferences(false);
+    }
   };
 
   const handleOpenPwdModal = () => {
@@ -113,6 +185,16 @@ export function AlumniSettingsView({
       <section className="settings-card card">
         <h2>Notifikasi</h2>
         <p>Pilih informasi yang ingin kamu terima.</p>
+        {preferencesError && (
+          <div role="alert" style={{ color: "var(--red)" }}>
+            <p>{preferencesError}</p>
+            {!preferencesLoaded && (
+              <button type="button" className="settings-action-btn" onClick={() => void loadPreferences()}>
+                Coba lagi
+              </button>
+            )}
+          </div>
+        )}
         <div className="setting-row">
           <span>
             <b>Notifikasi email</b>
@@ -121,14 +203,9 @@ export function AlumniSettingsView({
           <button
             type="button"
             className={`toggle ${email ? "on" : ""}`}
-            onClick={() => {
-              setEmail(!email);
-              showToast(
-                !email
-                  ? "Notifikasi email diaktifkan"
-                  : "Notifikasi email dinonaktifkan"
-              );
-            }}
+            disabled={!preferencesLoaded || savingPreferences}
+            aria-pressed={email}
+            onClick={() => void savePreferences(!email, reminder)}
             aria-label="Notifikasi email"
           >
             <i />
@@ -142,14 +219,9 @@ export function AlumniSettingsView({
           <button
             type="button"
             className={`toggle ${reminder ? "on" : ""}`}
-            onClick={() => {
-              setReminder(!reminder);
-              showToast(
-                !reminder
-                  ? "Pengingat kuesioner diaktifkan"
-                  : "Pengingat kuesioner dinonaktifkan"
-              );
-            }}
+            disabled={!preferencesLoaded || savingPreferences}
+            aria-pressed={reminder}
+            onClick={() => void savePreferences(email, !reminder)}
             aria-label="Pengingat kuesioner"
           >
             <i />
@@ -164,7 +236,7 @@ export function AlumniSettingsView({
           <span>
             <b>Kata sandi</b>
             <small>
-              Akun: {alumni?.email_kontak || "Alumni FAST"} (default: 123456)
+              Akun: {alumni?.email_kontak || "Alumni FAST"}
             </small>
           </span>
           <button
@@ -215,7 +287,7 @@ export function AlumniSettingsView({
                   <input
                     id="old_pwd"
                     type="password"
-                    placeholder="Masukkan kata sandi lama (contoh: 123456)"
+                    placeholder="Masukkan kata sandi saat ini"
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
                     required

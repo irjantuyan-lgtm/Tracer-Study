@@ -1,6 +1,30 @@
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
-import { AlumniData } from "../types";
+import { AlumniData, RiwayatPekerjaanItem } from "../types";
+
+interface ProfileFormData {
+  namaLengkap: string;
+  email: string;
+  telepon: string;
+  linkedin: string;
+  instagram: string;
+  tiktok: string;
+  lanjutStudi: boolean;
+  detailLanjutStudi: string;
+}
+
+function profileFormFrom(alumni: AlumniData): ProfileFormData {
+  return {
+    namaLengkap: alumni.nama_lengkap || "",
+    email: alumni.email_kontak || "",
+    telepon: alumni.no_telepon || "",
+    linkedin: alumni.akun_linkedin || "",
+    instagram: alumni.akun_ig || "",
+    tiktok: alumni.akun_tiktok || "",
+    lanjutStudi: Boolean(alumni.is_lanjut_studi),
+    detailLanjutStudi: alumni.detail_lanjut_studi || "",
+  };
+}
 
 export function AlumniProfileView({
   alumni,
@@ -10,145 +34,223 @@ export function AlumniProfileView({
   onUpdated?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [accountStatus, setAccountStatus] = useState<"active" | "inactive">("active");
+  const [error, setError] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(alumni?.foto_profil || null);
+  const [jobs, setJobs] = useState<RiwayatPekerjaanItem[]>(alumni?.riwayat_pekerjaan || []);
+  const [jobFormOpen, setJobFormOpen] = useState(false);
+  const [jobSaving, setJobSaving] = useState(false);
+  const [jobError, setJobError] = useState("");
+  const [jobStatus, setJobStatus] = useState<RiwayatPekerjaanItem["status_pekerjaan"]>("Swasta");
+  const [jobCompany, setJobCompany] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [formData, setFormData] = useState<ProfileFormData>(() => (
+    alumni ? profileFormFrom(alumni) : {
+      namaLengkap: "",
+      email: "",
+      telepon: "",
+      linkedin: "",
+      instagram: "",
+      tiktok: "",
+      lanjutStudi: false,
+      detailLanjutStudi: "",
+    }
+  ));
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [formData, setFormData] = useState({
-    nama: alumni?.nama_lengkap || "Alumni FAST",
-    email: alumni?.email_kontak || "",
-    telepon: alumni?.no_telepon || "",
-    domisili: alumni?.domisili || "Medan, Sumatera Utara",
-    nim: alumni?.nim || "",
-    prodi:
-      typeof alumni?.program_studi === "string"
-        ? alumni.program_studi
-        : alumni?.program_studi?.nama_prodi || "Informatika",
-    tahunMasuk: String(alumni?.tahun_masuk || 2020),
-    tahunLulus: String(alumni?.tahun_lulus || 2024),
-    job1Instansi: alumni?.riwayat_pekerjaan?.[0]?.nama_instansi_perusahaan || "",
-    job1Status: alumni?.riwayat_pekerjaan?.[0]?.status_pekerjaan || "Swasta",
-    job1Jabatan: alumni?.riwayat_pekerjaan?.[0]?.jabatan || "",
-    job1Mulai: "2024-08",
-    job2Instansi: alumni?.riwayat_pekerjaan?.[1]?.nama_instansi_perusahaan || "",
-    job2Status: alumni?.riwayat_pekerjaan?.[1]?.status_pekerjaan || "Wiraswasta",
-    job2Jabatan: alumni?.riwayat_pekerjaan?.[1]?.jabatan || "",
-    job2Periode: "Jan 2024 – Jul 2024",
-    linkedin: alumni?.akun_linkedin || "",
-    instagram: alumni?.akun_ig || "",
-    tiktok: alumni?.akun_tiktok || "",
-    twitter: alumni?.akun_twitter || "",
-    lanjutStudi: alumni?.is_lanjut_studi ? "Ya, sedang menempuh" : "Tidak",
-    institusiLanjut: "",
-    prodiLanjut: "",
-  });
 
   useEffect(() => {
     if (alumni) {
-      setFormData({
-        nama: alumni.nama_lengkap || "",
-        email: alumni.email_kontak || "",
-        telepon: alumni.no_telepon || "",
-        domisili: alumni.domisili || "Medan, Sumatera Utara",
-        nim: alumni.nim || "",
-        prodi:
-          typeof alumni.program_studi === "string"
-            ? alumni.program_studi
-            : alumni.program_studi?.nama_prodi || "Informatika",
-        tahunMasuk: String(alumni.tahun_masuk || 2020),
-        tahunLulus: String(alumni.tahun_lulus || 2024),
-        job1Instansi: alumni.riwayat_pekerjaan?.[0]?.nama_instansi_perusahaan || "",
-        job1Status: alumni.riwayat_pekerjaan?.[0]?.status_pekerjaan || "Swasta",
-        job1Jabatan: alumni.riwayat_pekerjaan?.[0]?.jabatan || "",
-        job1Mulai: "2024-08",
-        job2Instansi: alumni.riwayat_pekerjaan?.[1]?.nama_instansi_perusahaan || "",
-        job2Status: alumni.riwayat_pekerjaan?.[1]?.status_pekerjaan || "Wiraswasta",
-        job2Jabatan: alumni.riwayat_pekerjaan?.[1]?.jabatan || "",
-        job2Periode: "Jan 2024 – Jul 2024",
-        linkedin: alumni.akun_linkedin || "",
-        instagram: alumni.akun_ig || "",
-        tiktok: alumni.akun_tiktok || "",
-        twitter: alumni.akun_twitter || "",
-        lanjutStudi: alumni.is_lanjut_studi ? "Ya, sedang menempuh" : "Tidak",
-        institusiLanjut: alumni.institusi_lanjut || "",
-        prodiLanjut: alumni.prodi_lanjut || "",
-      });
-      setAccountStatus(alumni.status_alumni === "Nonaktif" ? "inactive" : "active");
+      setFormData(profileFormFrom(alumni));
       setPreviewPhoto(alumni.foto_profil || null);
+      setPhotoFile(null);
+      setJobs(alumni.riwayat_pekerjaan || []);
     }
   }, [alumni]);
 
-  const getInitials = (name?: string) => {
-    if (!name) return "AL";
-    const parts = name.trim().split(/\s+/);
+  const getInitials = (name: string) => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "AL";
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   };
 
-  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setPhotoFile(file);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPreviewPhoto(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-  const handleToggleEdit = async () => {
-    if (editing) {
-      const token = localStorage.getItem("token");
-      try {
-        const formDataPayload = new FormData();
-        formDataPayload.append("nama_lengkap", formData.nama);
-        formDataPayload.append("email_kontak", formData.email);
-        formDataPayload.append("no_telepon", formData.telepon);
-        formDataPayload.append("akun_linkedin", formData.linkedin);
-        formDataPayload.append("akun_ig", formData.instagram);
-        formDataPayload.append("akun_tiktok", formData.tiktok);
-        formDataPayload.append(
-          "is_lanjut_studi",
-          formData.lanjutStudi !== "Tidak" ? "1" : "0"
-        );
-        if (formData.institusiLanjut) {
-          formDataPayload.append(
-            "detail_lanjut_studi",
-            `${formData.institusiLanjut} - ${formData.prodiLanjut}`
-          );
-        }
-        if (photoFile) {
-          formDataPayload.append("foto_profil", photoFile);
-        }
-
-        const res = await fetch("/api/alumni/profil-saya/update", {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: formDataPayload,
-        });
-
-        const json = await res.json();
-        if (res.ok) {
-          if (json.data) {
-            localStorage.setItem("alumni_data", JSON.stringify(json.data));
-          }
-          setPhotoFile(null);
-          onUpdated?.();
-        }
-      } catch {
-        // Fallback
+    setPhotoFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPreviewPhoto(reader.result);
       }
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2200);
-    }
-    setEditing(!editing);
+    };
+    reader.readAsDataURL(file);
   };
+
+  const cancelEditing = () => {
+    if (alumni) {
+      setFormData(profileFormFrom(alumni));
+      setPreviewPhoto(alumni.foto_profil || null);
+    }
+    setPhotoFile(null);
+    setError("");
+    setEditing(false);
+  };
+
+  const saveProfile = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSaved(false);
+
+    try {
+      const payload = new FormData();
+      payload.append("nama_lengkap", formData.namaLengkap.trim());
+      payload.append("email_kontak", formData.email.trim());
+      payload.append("no_telepon", formData.telepon.trim());
+      payload.append("akun_linkedin", formData.linkedin.trim());
+      payload.append("akun_ig", formData.instagram.trim());
+      payload.append("akun_tiktok", formData.tiktok.trim());
+      payload.append("is_lanjut_studi", formData.lanjutStudi ? "1" : "0");
+      payload.append("detail_lanjut_studi", formData.detailLanjutStudi.trim());
+      if (photoFile) {
+        payload.append("foto_profil", photoFile);
+      }
+
+      const response = await fetch("/api/alumni/profil-saya/update", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: payload,
+      });
+      const json = await response.json();
+
+      if (!response.ok) {
+        const validationMessage = json.errors
+          ? Object.values(json.errors as Record<string, string[]>).flat()[0]
+          : null;
+        throw new Error(validationMessage || json.message || "Gagal menyimpan profil.");
+      }
+
+      if (json.data) {
+        localStorage.setItem("alumni_data", JSON.stringify(json.data));
+      }
+      setPhotoFile(null);
+      setEditing(false);
+      setSaved(true);
+      onUpdated?.();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Gagal menyimpan profil.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveJob = async (event: FormEvent) => {
+    event.preventDefault();
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setJobError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    setJobSaving(true);
+    setJobError("");
+
+    try {
+      const response = await fetch("/api/alumni/pekerjaan", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          status_pekerjaan: jobStatus,
+          nama_instansi_perusahaan: jobCompany.trim(),
+          jabatan: jobTitle.trim() || null,
+        }),
+      });
+      const json = await response.json();
+
+      if (!response.ok || !json.data) {
+        const validationMessage = json.errors
+          ? Object.values(json.errors as Record<string, string[]>).flat()[0]
+          : null;
+        throw new Error(validationMessage || json.message || "Gagal menyimpan riwayat pekerjaan.");
+      }
+
+      setJobs((current) => [...current, json.data as RiwayatPekerjaanItem].sort(
+        (first, second) => first.urutan_data - second.urutan_data,
+      ));
+      setJobCompany("");
+      setJobTitle("");
+      setJobStatus("Swasta");
+      setJobFormOpen(false);
+      onUpdated?.();
+    } catch (requestError) {
+      setJobError(requestError instanceof Error ? requestError.message : "Gagal menyimpan riwayat pekerjaan.");
+    } finally {
+      setJobSaving(false);
+    }
+  };
+
+  const deleteJob = async (job: RiwayatPekerjaanItem) => {
+    if (!window.confirm(`Hapus riwayat pekerjaan di ${job.nama_instansi_perusahaan}?`)) {
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setJobError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    setJobError("");
+    try {
+      const response = await fetch(`/api/alumni/pekerjaan/${job.id}`, {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        throw new Error(json.message || "Gagal menghapus riwayat pekerjaan.");
+      }
+
+      setJobs((current) => current.filter((item) => item.id !== job.id));
+      onUpdated?.();
+    } catch (requestError) {
+      setJobError(requestError instanceof Error ? requestError.message : "Gagal menghapus riwayat pekerjaan.");
+    }
+  };
+
+  if (!alumni) {
+    return (
+      <div className="page-content">
+        <section className="empty-state card" role="status">
+          <h1>Profil belum tersedia</h1>
+          <p>Hubungi admin program studi untuk melengkapi data alumni.</p>
+        </section>
+      </div>
+    );
+  }
+
+  const programName = typeof alumni.program_studi === "string"
+    ? alumni.program_studi
+    : alumni.program_studi?.nama_prodi || "-";
 
   return (
     <div className="page-content">
@@ -156,23 +258,26 @@ export function AlumniProfileView({
         <div>
           <span className="eyebrow">AKUN ALUMNI</span>
           <h1>Profil Saya</h1>
-          <p>Pastikan informasi kontakmu selalu terkini.</p>
+          <p>Perbarui informasi kontak dan sosial yang tersimpan di akunmu.</p>
         </div>
-        <button
-          type="button"
-          className={editing ? "primary-button" : "secondary-button"}
-          onClick={handleToggleEdit}
-        >
-          <AlumniIcon name={editing ? "check" : "edit"} size={17} />{" "}
-          {editing ? "Simpan perubahan" : "Edit profil"}
-        </button>
+        {editing ? (
+          <div className="action-row">
+            <button type="button" className="secondary-button" onClick={cancelEditing} disabled={saving}>
+              Batal
+            </button>
+            <button type="button" className="primary-button" onClick={() => void saveProfile()} disabled={saving}>
+              <AlumniIcon name="check" size={17} /> {saving ? "Menyimpan..." : "Simpan perubahan"}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="secondary-button" onClick={() => setEditing(true)}>
+            <AlumniIcon name="edit" size={17} /> Edit profil
+          </button>
+        )}
       </div>
 
-      {saved && (
-        <div className="toast">
-          <AlumniIcon name="check" size={17} /> Perubahan berhasil disimpan
-        </div>
-      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {saved && <p className="toast" role="status">Profil berhasil disimpan.</p>}
 
       <div className="profile-layout">
         <aside className="profile-summary card">
@@ -180,20 +285,19 @@ export function AlumniProfileView({
             {previewPhoto ? (
               <img
                 src={previewPhoto}
-                alt={formData.nama}
+                alt={formData.namaLengkap}
                 className="avatar avatar-xl"
                 style={{ objectFit: "cover" }}
                 onError={() => setPreviewPhoto(null)}
               />
             ) : (
-              <div className="avatar avatar-xl">{getInitials(formData.nama)}</div>
+              <div className="avatar avatar-xl">{getInitials(formData.namaLengkap)}</div>
             )}
             {editing && (
               <button
                 type="button"
                 className="avatar-edit-overlay"
                 onClick={() => fileInputRef.current?.click()}
-                title="Pilih foto profil baru"
                 aria-label="Pilih foto profil baru"
               >
                 <AlumniIcon name="edit" size={14} />
@@ -202,314 +306,218 @@ export function AlumniProfileView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png, image/jpeg, image/jpg, image/webp"
-              style={{ display: "none" }}
+              accept="image/png,image/jpeg,image/webp"
+              hidden
               onChange={handlePhotoChange}
             />
           </div>
           {editing && (
-            <button
-              type="button"
-              className="photo-upload-btn"
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <button type="button" className="photo-upload-btn" onClick={() => fileInputRef.current?.click()}>
               <AlumniIcon name="edit" size={13} /> Ubah Foto Profil
             </button>
           )}
-          <h2>{formData.nama}</h2>
-          <p>Alumni · {formData.prodi} {formData.tahunLulus}</p>
-          <span className="verified">
-            <AlumniIcon name="check" size={13} /> Terverifikasi
-          </span>
-          <div className="account-status">
-            <span>Status akun</span>
-            <div>
-              <button
-                type="button"
-                className={accountStatus === "active" ? "selected" : ""}
-                onClick={() => setAccountStatus("active")}
-              >
-                <i /> Aktif
-              </button>
-              <button
-                type="button"
-                className={accountStatus === "inactive" ? "selected" : ""}
-                onClick={() => setAccountStatus("inactive")}
-              >
-                <i /> Nonaktif
-              </button>
-            </div>
-          </div>
+          <h2>{formData.namaLengkap || "Alumni"}</h2>
+          <p>Alumni · {programName} · {alumni.tahun_lulus || "-"}</p>
           <div className="profile-complete">
             <div>
-              <span>Kelengkapan profil</span>
-              <b>100%</b>
+              <span>NIM</span>
+              <b>{alumni.nim}</b>
             </div>
-            <i>
-              <span />
-            </i>
           </div>
         </aside>
 
         <section className="profile-form card">
           <div className="form-section-title">
-            <span className="card-icon orange">
-              <AlumniIcon name="user" />
-            </span>
+            <span className="card-icon orange"><AlumniIcon name="user" /></span>
             <div>
-              <h2>Informasi pribadi & akademik</h2>
-              <p>Data diri, kontak, dan riwayat pendidikan utama</p>
+              <h2>Informasi pribadi</h2>
+              <p>Informasi akademik berasal dari data yang dikelola program studi.</p>
             </div>
           </div>
           <div className="form-grid">
             <label className="full">
               Nama lengkap
               <input
-                value={formData.nama}
-                onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                disabled={!editing}
+                required
+                maxLength={150}
+                value={formData.namaLengkap}
+                onChange={(event) => setFormData({ ...formData, namaLengkap: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
               Email
               <input
+                type="email"
+                maxLength={100}
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                disabled={!editing}
+                onChange={(event) => setFormData({ ...formData, email: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
-              Nomor WhatsApp
+              Nomor telepon
               <input
+                maxLength={20}
                 value={formData.telepon}
-                onChange={(e) => setFormData({ ...formData, telepon: e.target.value })}
-                disabled={!editing}
-              />
-            </label>
-            <label>
-              Domisili
-              <input
-                value={formData.domisili}
-                onChange={(e) => setFormData({ ...formData, domisili: e.target.value })}
-                disabled={!editing}
+                onChange={(event) => setFormData({ ...formData, telepon: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
               NIM
-              <input value={formData.nim} disabled />
+              <input value={alumni.nim} disabled />
             </label>
             <label>
               Program studi
-              <input value={formData.prodi} disabled />
+              <input value={programName} disabled />
             </label>
             <label>
               Tahun masuk
-              <input value={formData.tahunMasuk} disabled />
+              <input value={alumni.tahun_masuk || "-"} disabled />
             </label>
             <label>
               Tahun lulus
-              <input value={formData.tahunLulus} disabled />
+              <input value={alumni.tahun_lulus || "-"} disabled />
             </label>
           </div>
 
           <div className="form-section-title academic">
-            <span className="card-icon blue">
-              <AlumniIcon name="briefcase" />
-            </span>
-            <div>
-              <h2>Data pekerjaan</h2>
-              <p>Riwayat pekerjaan terbaru alumni</p>
-            </div>
-          </div>
-          <div className="employment-list">
-            <div className="employment-card">
-              <div className="employment-head">
-                <span>Pekerjaan utama</span>
-                <b>Saat ini</b>
-              </div>
-              <div className="form-grid">
-                <label>
-                  Nama instansi
-                  <input
-                    value={formData.job1Instansi}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job1Instansi: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-                <label>
-                  Status pekerjaan
-                  <select
-                    value={formData.job1Status}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job1Status: e.target.value })
-                    }
-                    disabled={!editing}
-                  >
-                    <option>Swasta</option>
-                    <option>Wiraswasta</option>
-                    <option>ASN</option>
-                    <option>BUMN</option>
-                  </select>
-                </label>
-                <label>
-                  Jabatan
-                  <input
-                    value={formData.job1Jabatan}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job1Jabatan: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-                <label>
-                  Mulai bekerja
-                  <input
-                    type="month"
-                    value={formData.job1Mulai}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job1Mulai: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-              </div>
-            </div>
-            <div className="employment-card">
-              <div className="employment-head">
-                <span>Pekerjaan kedua</span>
-                <b>Riwayat</b>
-              </div>
-              <div className="form-grid">
-                <label>
-                  Nama instansi
-                  <input
-                    value={formData.job2Instansi}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job2Instansi: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-                <label>
-                  Status pekerjaan
-                  <select
-                    value={formData.job2Status}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job2Status: e.target.value })
-                    }
-                    disabled={!editing}
-                  >
-                    <option>Swasta</option>
-                    <option>Wiraswasta</option>
-                    <option>ASN</option>
-                    <option>BUMN</option>
-                  </select>
-                </label>
-                <label>
-                  Jabatan
-                  <input
-                    value={formData.job2Jabatan}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job2Jabatan: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-                <label>
-                  Periode bekerja
-                  <input
-                    value={formData.job2Periode}
-                    onChange={(e) =>
-                      setFormData({ ...formData, job2Periode: e.target.value })
-                    }
-                    disabled={!editing}
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div className="form-section-title academic">
-            <span className="card-icon green">
-              <AlumniIcon name="info" />
-            </span>
+            <span className="card-icon green"><AlumniIcon name="info" /></span>
             <div>
               <h2>Informasi lainnya</h2>
-              <p>Sosial media dan pendidikan lanjutan</p>
+              <p>Sosial media dan pendidikan lanjutan.</p>
             </div>
           </div>
           <div className="form-grid">
             <label>
               LinkedIn
               <input
+                maxLength={150}
                 value={formData.linkedin}
-                onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
-                disabled={!editing}
+                onChange={(event) => setFormData({ ...formData, linkedin: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
               Instagram
               <input
+                maxLength={100}
                 value={formData.instagram}
-                onChange={(e) => setFormData({ ...formData, instagram: e.target.value })}
-                disabled={!editing}
+                onChange={(event) => setFormData({ ...formData, instagram: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
               TikTok
               <input
+                maxLength={100}
                 value={formData.tiktok}
-                onChange={(e) => setFormData({ ...formData, tiktok: e.target.value })}
-                disabled={!editing}
+                onChange={(event) => setFormData({ ...formData, tiktok: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
             <label>
-              X / Twitter
-              <input
-                value={formData.twitter}
-                onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
-                disabled={!editing}
-              />
-            </label>
-            <label className="full">
-              Lanjut studi <span className="optional-label">Opsional</span>
+              Lanjut studi
               <select
-                value={formData.lanjutStudi}
-                onChange={(e) =>
-                  setFormData({ ...formData, lanjutStudi: e.target.value })
-                }
-                disabled={!editing}
+                value={formData.lanjutStudi ? "yes" : "no"}
+                onChange={(event) => setFormData({ ...formData, lanjutStudi: event.target.value === "yes" })}
+                disabled={!editing || saving}
               >
-                <option>Tidak</option>
-                <option>Ya, sedang menempuh</option>
-                <option>Ya, sudah selesai</option>
+                <option value="no">Tidak</option>
+                <option value="yes">Ya</option>
               </select>
             </label>
-            <label>
-              Institusi pendidikan <span className="optional-label">Opsional</span>
-              <input
-                placeholder="Nama perguruan tinggi"
-                value={formData.institusiLanjut}
-                onChange={(e) =>
-                  setFormData({ ...formData, institusiLanjut: e.target.value })
-                }
-                disabled={!editing}
-              />
-            </label>
-            <label>
-              Program studi lanjutan <span className="optional-label">Opsional</span>
-              <input
-                placeholder="Nama program studi"
-                value={formData.prodiLanjut}
-                onChange={(e) =>
-                  setFormData({ ...formData, prodiLanjut: e.target.value })
-                }
-                disabled={!editing}
+            <label className="full">
+              Detail pendidikan lanjutan
+              <textarea
+                value={formData.detailLanjutStudi}
+                onChange={(event) => setFormData({ ...formData, detailLanjutStudi: event.target.value })}
+                disabled={!editing || saving}
               />
             </label>
           </div>
+
+          <div className="form-section-title academic">
+            <span className="card-icon blue"><AlumniIcon name="briefcase" /></span>
+            <div>
+              <h2>Riwayat pekerjaan</h2>
+              <p>Kelola maksimal dua riwayat pekerjaan yang tersimpan.</p>
+            </div>
+            {jobs.length < 2 && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  setJobFormOpen((open) => !open);
+                  setJobError("");
+                }}
+              >
+                {jobFormOpen ? "Batal" : "Tambah pekerjaan"}
+              </button>
+            )}
+          </div>
+          {jobError && <p className="form-error" role="alert">{jobError}</p>}
+          {jobFormOpen && (
+            <form className="employment-form" onSubmit={(event) => void saveJob(event)}>
+              <label>
+                Status pekerjaan
+                <select
+                  value={jobStatus}
+                  onChange={(event) => setJobStatus(event.target.value as RiwayatPekerjaanItem["status_pekerjaan"])}
+                  disabled={jobSaving}
+                >
+                  <option value="Swasta">Swasta</option>
+                  <option value="Wiraswasta">Wiraswasta</option>
+                  <option value="ASN">ASN</option>
+                </select>
+              </label>
+              <label>
+                Instansi / perusahaan
+                <input
+                  value={jobCompany}
+                  onChange={(event) => setJobCompany(event.target.value)}
+                  maxLength={150}
+                  required
+                  disabled={jobSaving}
+                />
+              </label>
+              <label>
+                Jabatan <span className="optional-label">Opsional</span>
+                <input
+                  value={jobTitle}
+                  onChange={(event) => setJobTitle(event.target.value)}
+                  maxLength={100}
+                  disabled={jobSaving}
+                />
+              </label>
+              <button type="submit" className="primary-button" disabled={jobSaving}>
+                {jobSaving ? "Menyimpan..." : "Simpan pekerjaan"}
+              </button>
+            </form>
+          )}
+          {jobs.length ? (
+            <div className="employment-list">
+              {jobs.map((job) => (
+                <article className="employment-card" key={job.id}>
+                  <div className="employment-head">
+                    <span>{job.nama_instansi_perusahaan || "Instansi tidak tersedia"}</span>
+                    <b>{job.status_pekerjaan || "-"}</b>
+                  </div>
+                  <p>{job.jabatan || "Jabatan tidak dicantumkan"}</p>
+                  <button
+                    type="button"
+                    className="employment-delete"
+                    onClick={() => void deleteJob(job)}
+                  >
+                    Hapus
+                  </button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p>Belum ada riwayat pekerjaan yang tersimpan.</p>
+          )}
         </section>
       </div>
     </div>

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DosenApiItem, ProdiApiItem, Role } from "../types";
-import { directoryData } from "../data";
+import { DosenApiItem, PegawaiApiItem, ProdiApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
 
 export function DirectoryView({
@@ -15,11 +14,17 @@ export function DirectoryView({
   role: Role;
   notify: (s: string) => void;
   openModal: () => void;
-  openEdit: (item: { dosen?: DosenApiItem; prodi?: ProdiApiItem; name: string }) => void;
+  openEdit: (item: {
+    dosen?: DosenApiItem;
+    pegawai?: PegawaiApiItem;
+    prodi?: ProdiApiItem;
+    name: string;
+  }) => void;
   refreshKey?: number;
 }) {
   const [search, setSearch] = useState("");
   const [dosenList, setDosenList] = useState<DosenApiItem[]>([]);
+  const [pegawaiList, setPegawaiList] = useState<PegawaiApiItem[]>([]);
   const [prodiList, setProdiList] = useState<ProdiApiItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -51,12 +56,12 @@ export function DirectoryView({
   const readOnly = role === "faculty";
 
   const fetchData = async () => {
-    if (type === "employees") return;
     setLoading(true);
     setError("");
     try {
       const token = localStorage.getItem("token");
-      const endpoint = type === "lecturers" ? "/api/dosen" : "/api/program-studi";
+      const endpoint =
+        type === "lecturers" ? "/api/dosen" : type === "employees" ? "/api/pegawai" : "/api/program-studi";
       const res = await fetch(endpoint, {
         headers: {
           Accept: "application/json",
@@ -70,6 +75,7 @@ export function DirectoryView({
       }
       if (Array.isArray(json.data)) {
         if (type === "lecturers") setDosenList(json.data);
+        else if (type === "employees") setPegawaiList(json.data);
         else setProdiList(json.data);
       }
     } catch {
@@ -100,17 +106,24 @@ export function DirectoryView({
   }, [prodiList, search]);
 
   const employeeRows = useMemo(() => {
-    return directoryData.employees.filter((row) =>
-      row.join(" ").toLowerCase().includes(search.toLowerCase()),
+    const query = search.toLowerCase();
+    return pegawaiList.filter((employee) =>
+      `${employee.nama_lengkap} ${employee.nip} ${employee.unit_kerja} ${employee.status_pegawai}`
+        .toLowerCase()
+        .includes(query),
     );
-  }, [search]);
+  }, [pegawaiList, search]);
 
   const handleDelete = async (id: number, label: string) => {
     if (!window.confirm(`Hapus data "${label}" secara permanen?`)) return;
     try {
       const token = localStorage.getItem("token");
       const endpoint =
-        type === "lecturers" ? `/api/dosen/${id}` : `/api/program-studi/${id}`;
+        type === "lecturers"
+          ? `/api/dosen/${id}`
+          : type === "employees"
+            ? `/api/pegawai/${id}`
+            : `/api/program-studi/${id}`;
       const res = await fetch(endpoint, {
         method: "DELETE",
         headers: {
@@ -146,7 +159,12 @@ export function DirectoryView({
       csvBody = filteredProdi.map((p) => [p.nama_prodi, p.kode_prodi, p.jenjang]);
     } else {
       header = ["Nama", "NIP Pegawai", "Unit Kerja", "Status"];
-      csvBody = employeeRows;
+      csvBody = employeeRows.map((employee) => [
+        employee.nama_lengkap,
+        employee.nip,
+        employee.unit_kerja,
+        employee.status_pegawai,
+      ]);
     }
 
     if (csvBody.length === 0) {
@@ -281,26 +299,24 @@ export function DirectoryView({
                   </tr>
                 ))
               ) : (
-                employeeRows.map((row, index) => (
-                  <tr key={row[1]}>
+                employeeRows.map((employee, index) => (
+                  <tr key={employee.id}>
                     <td>{String(index + 1).padStart(2, "0")}</td>
                     <td>
-                      <strong>{row[0]}</strong>
+                      <strong>{employee.nama_lengkap}</strong>
                     </td>
-                    <td>{row[1]}</td>
-                    <td>{row[2]}</td>
+                    <td>{employee.nip}</td>
+                    <td>{employee.unit_kerja}</td>
                     <td>
-                      <b className={`badge ${row[3] === "Aktif" ? "success" : "info"}`}>
-                        {row[3]}
+                      <b className={`badge ${employee.status_pegawai === "Aktif" ? "success" : "info"}`}>
+                        {employee.status_pegawai}
                       </b>
                     </td>
                     {!readOnly && (
                       <td>
                         <TableActions
-                          onEdit={() => openEdit({ name: row[0] })}
-                          onDelete={() =>
-                            notify("Endpoint data pegawai belum tersedia di backend")
-                          }
+                          onEdit={() => openEdit({ pegawai: employee, name: employee.nama_lengkap })}
+                          onDelete={() => handleDelete(employee.id, employee.nama_lengkap)}
                         />
                       </td>
                     )}

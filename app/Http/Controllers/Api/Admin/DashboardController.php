@@ -3,57 +3,84 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Alumni;
+use App\Models\AuditLog;
 use App\Models\PeriodeTracer;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
     public function index()
     {
         $user = Auth::user();
-        $isAdminProdi = $user && $user->role && $user->role->nama_role === 'Admin Prodi';
+        $isAdminProdi = $user?->role?->nama_role === 'Admin Prodi';
+        $activePeriods = PeriodeTracer::query()
+            ->currentlyOpen()
+            ->when($isAdminProdi, fn ($query) => $query->where('prodi_id', $user->prodi_id))
+            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('prodi_id')
+            ->values();
+        $periodIds = $activePeriods->pluck('id');
+        $programIds = $activePeriods->pluck('prodi_id');
 
-        $alumniQuery = Alumni::query();
-        $periodeQuery = PeriodeTracer::where('status', 'Aktif');
+        $registeredAlumni = Alumni::query()
+            ->when($isAdminProdi, fn ($query) => $query->where('prodi_id', $user->prodi_id))
+            ->count();
+        $periodParticipants = $programIds->isEmpty()
+            ? 0
+            : Alumni::query()->whereIn('prodi_id', $programIds)->count();
+        $sudahMengisi = $periodIds->isEmpty()
+            ? 0
+            : DB::table('respons')
+                ->whereIn('periode_id', $periodIds)
+                ->where('status_pengisian', 'Terkirim')
+                ->distinct()
+                ->count('alumni_id');
+        $belumMengisi = max($periodParticipants - $sudahMengisi, 0);
+        $persentaseSelesai = $periodParticipants > 0
+            ? round(($sudahMengisi / $periodParticipants) * 100, 1)
+            : 0;
+
+        $activityQuery = AuditLog::query()
+            ->with('user:id,username')
+            ->where('waktu_aktivitas', '>=', now()->subDay())
+            ->latest('waktu_aktivitas');
 
         if ($isAdminProdi) {
-            $alumniQuery->where('prodi_id', $user->prodi_id);
-            $periodeQuery->where('prodi_id', $user->prodi_id);
+            $activityQuery->where('user_id', $user->id);
         }
 
-        $totalAlumni = $alumniQuery->count();
-        $periodeAktif = $periodeQuery->first();
-
-        $sudahMengisi = 0;
-        $belumMengisi = $totalAlumni;
-
-        if ($periodeAktif) {
-            // Menghitung alumni yang sudah submit kuesioner di periode aktif
-            // Asumsi: Tabel 'respons' menyimpan 'alumni_id' dan 'periode_id'
-            $sudahMengisi = DB::table('respons')
-                ->where('periode_id', $periodeAktif->id)
-                ->distinct('alumni_id')
-                ->where('status_pengisian', 'Terkirim')
-                ->count('alumni_id');
-                
-            $belumMengisi = $totalAlumni - $sudahMengisi;
-        }
+        $activities = $activityQuery
+            ->limit(3)
+            ->get(['id', 'user_id', 'aksi', 'waktu_aktivitas'])
+            ->map(fn (AuditLog $log): array => [
+                'id' => $log->id,
+                'pengguna' => $log->user?->username ?? 'Pengguna',
+                'aksi' => $log->aksi,
+                'waktu' => $log->waktu_aktivitas,
+            ]);
+        $periodName = match ($activePeriods->count()) {
+            0 => 'Tidak ada periode aktif',
+            1 => $activePeriods->first()->nama_periode,
+            default => 'Beberapa periode aktif',
+        };
 
         return response()->json([
             'status' => 'success',
             'data' => [
-                'periode_aktif' => $periodeAktif ? $periodeAktif->nama_periode : 'Tidak ada periode aktif',
+                'periode_aktif' => $periodName,
                 'statistik_partisipasi' => [
-                    'total_alumni' => $totalAlumni,
+                    'total_alumni' => $registeredAlumni,
+                    'total_peserta_periode' => $periodParticipants,
                     'sudah_mengisi' => $sudahMengisi,
                     'belum_mengisi' => $belumMengisi,
-                    // Persentase untuk kebutuhan grafik pie/bar di frontend
-                    'persentase_selesai' => $totalAlumni > 0 ? round(($sudahMengisi / $totalAlumni) * 100, 1) : 0
-                ]
-            ]
-        ], 200);
+                    'persentase_selesai' => $persentaseSelesai,
+                ],
+                'aktivitas_terbaru' => $activities,
+            ],
+        ]);
     }
 }

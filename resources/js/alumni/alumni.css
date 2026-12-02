@@ -1280,6 +1280,50 @@
     font-size: 8px;
   }
 
+  .employment-form {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: #fbfcfb;
+  }
+
+  .employment-form label {
+    display: grid;
+    gap: 6px;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .employment-form input,
+  .employment-form select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .employment-form button {
+    justify-self: start;
+  }
+
+  .employment-delete {
+    padding: 0;
+    border: 0;
+    color: var(--red);
+    background: transparent;
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+  }
+
   .optional-label {
     display: inline;
     margin-left: 4px;

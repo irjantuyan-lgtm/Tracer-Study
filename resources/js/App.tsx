@@ -4,6 +4,8 @@ import { nav } from "./data";
 import { Icon, Modal } from "./components/common";
 import { Sidebar, Header } from "./components/layout";
 import { AlumniApp } from "./alumni";
+import { PasswordResetView } from "./components/PasswordResetView";
+import { revokeCurrentSession, roleFromServer } from "./utils/auth";
 import {
   LoginView,
   DashboardView,
@@ -76,6 +78,50 @@ export default function App() {
   const [directoryRefreshKey, setDirectoryRefreshKey] = useState(0);
   const [userRefreshKey, setUserRefreshKey] = useState(0);
   const [toast, setToast] = useState("");
+  const [authChecking, setAuthChecking] = useState(hasToken);
+
+  useEffect(() => {
+    if (!hasToken) {
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    fetch("/api/user", {
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+      .then(async (response) => {
+        const json = await response.json();
+        if (!response.ok) {
+          throw new Error(json.message || "Sesi login tidak valid.");
+        }
+
+        const serverRole = roleFromServer(json.role?.nama_role);
+        if (!serverRole) {
+          throw new Error("Role akun tidak dikenali.");
+        }
+
+        setRole(serverRole);
+        setPortal(serverRole === "alumni" ? "alumni" : "admin");
+        localStorage.setItem("role", serverRole);
+        localStorage.setItem("portal", serverRole === "alumni" ? "alumni" : "admin");
+        if (json.alumni) {
+          localStorage.setItem("alumni_data", JSON.stringify(json.alumni));
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("role");
+        localStorage.removeItem("portal");
+        localStorage.removeItem("alumni_data");
+        setLoggedIn(false);
+        setPortal("admin");
+        setRole("super");
+      })
+      .finally(() => setAuthChecking(false));
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -91,6 +137,26 @@ export default function App() {
     window.setTimeout(() => setToast(""), 2800);
   };
 
+  const clearSession = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    localStorage.removeItem("portal");
+    localStorage.removeItem("alumni_data");
+    localStorage.removeItem("alumni_active_page");
+    setLoggedIn(false);
+    setPortal("admin");
+    setRole("super");
+    setPage("dashboard");
+  };
+
+  const logoutAdmin = async () => {
+    const revoked = await revokeCurrentSession();
+    clearSession();
+    if (!revoked) {
+      notify("Sesi lokal ditutup, tetapi token tidak dapat dicabut dari server. Periksa koneksi.");
+    }
+  };
+
   const changePage = (next: Page) => {
     setPage(next);
     setDetailPeriod(null);
@@ -100,20 +166,32 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const resetPath = typeof window === "undefined"
+    ? null
+    : window.location.pathname.match(/^\/reset-password\/([^/]+)$/);
+  if (resetPath) {
+    return (
+      <PasswordResetView
+        token={decodeURIComponent(resetPath[1])}
+        initialEmail={new URLSearchParams(window.location.search).get("email") || ""}
+      />
+    );
+  }
+
+  if (authChecking) {
+    return <main className="login-page"><p role="status">Memeriksa sesi...</p></main>;
+  }
+
   // Jika sedang membuka portal alumni
   if (portal === "alumni") {
     return (
       <AlumniApp
         initialLoggedIn={loggedIn && (role === "alumni" || savedRole === "alumni")}
-        onLogout={() => {
-          localStorage.removeItem("token");
-          localStorage.removeItem("role");
-          localStorage.removeItem("alumni_data");
-          localStorage.removeItem("portal");
-          localStorage.removeItem("alumni_active_page");
-          setLoggedIn(false);
-          setPortal("admin");
-          setRole("super");
+        onLogout={(revoked) => {
+          clearSession();
+          if (!revoked) {
+            notify("Sesi lokal ditutup, tetapi token tidak dapat dicabut dari server. Periksa koneksi.");
+          }
         }}
         onSwitchPortal={() => {
           setPortal("admin");
@@ -126,19 +204,19 @@ export default function App() {
   if (!loggedIn) {
     return (
       <LoginView
-        onLogin={(selectedRole) => {
-          if (selectedRole === "alumni") {
-            setRole("alumni");
+        onLogin={(serverRole) => {
+          if (serverRole === "alumni") {
+            setRole(serverRole);
             setPortal("alumni");
             setLoggedIn(true);
             localStorage.setItem("portal", "alumni");
-            localStorage.setItem("role", "alumni");
+            localStorage.setItem("role", serverRole);
           } else {
-            setRole(selectedRole);
+            setRole(serverRole);
             setPortal("admin");
             setLoggedIn(true);
             localStorage.setItem("portal", "admin");
-            localStorage.setItem("role", selectedRole);
+            localStorage.setItem("role", serverRole);
             changePage("dashboard");
           }
         }}
@@ -159,10 +237,7 @@ export default function App() {
         close={() => setMobileOpen(false)}
         role={role}
         logout={() => {
-          localStorage.removeItem("token");
-          localStorage.removeItem("role");
-          setLoggedIn(false);
-          setPage("dashboard");
+          void logoutAdmin();
           window.location.hash = "";
           setDetailPeriod(null);
           setModal(null);
@@ -302,6 +377,7 @@ export default function App() {
                   type: "directory",
                   directoryType: page,
                   dosen: item.dosen,
+                  pegawai: item.pegawai,
                   prodi: item.prodi,
                   onSuccess: () => setDirectoryRefreshKey((k) => k + 1),
                 })
@@ -334,7 +410,7 @@ export default function App() {
 
           {page === "logs" && <ActivityLogsView notify={notify} />}
 
-          {page === "settings" && <SettingsView notify={notify} />}
+          {page === "settings" && <SettingsView />}
         </main>
       </div>
 

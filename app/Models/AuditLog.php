@@ -10,8 +10,8 @@ class AuditLog extends Model
 {
     use HasFactory;
 
-    protected $table = 'audit_logs'; 
-    
+    protected $table = 'audit_logs';
+
     // Disamakan persis dengan migrasi database
     protected $fillable = [
         'user_id',
@@ -19,7 +19,11 @@ class AuditLog extends Model
         'tabel_referensi',
         'id_referensi',
         'waktu_aktivitas',
-        'ip_address'
+        'ip_address',
+    ];
+
+    protected $casts = [
+        'waktu_aktivitas' => 'datetime',
     ];
 
     public $timestamps = false; // Matikan timestamps jika tabel ini hanya memakai 'waktu_aktivitas'
@@ -33,7 +37,7 @@ class AuditLog extends Model
     public static function catat($aksi, $tabel_referensi = null, $id_referensi = null, $userId = null)
     {
         $userId = $userId ?? Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             return null;
         }
 

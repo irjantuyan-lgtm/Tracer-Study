@@ -23,6 +23,13 @@ class PasswordResetController extends Controller
             'email' => ['required', 'email'],
         ]);
 
+        if (config('mail.default') === 'log') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Pengiriman email belum dikonfigurasi. Atur MAIL_MAILER dan kredensial penyedia email terlebih dahulu.',
+            ], 503);
+        }
+
         $user = User::query()
             ->where('email', $validated['email'])
             ->where('is_active', true)

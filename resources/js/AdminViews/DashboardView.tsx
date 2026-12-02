@@ -2,13 +2,22 @@ import { useEffect, useState } from "react";
 import { Page, Role } from "../types";
 import { roles } from "../data";
 import { Icon, StatCard } from "../components/common";
+import { formatDateTimeWita } from "../utils";
 
 interface DashboardStats {
   periode_aktif: string;
   total_alumni: number;
+  total_peserta_periode: number;
   sudah_mengisi: number;
   belum_mengisi: number;
   persentase_selesai: number;
+}
+
+interface DashboardActivity {
+  id: number;
+  pengguna: string;
+  aksi: string;
+  waktu: string;
 }
 
 export function DashboardView({
@@ -21,12 +30,14 @@ export function DashboardView({
   const [stats, setStats] = useState<DashboardStats>({
     periode_aktif: "-",
     total_alumni: 0,
+    total_peserta_periode: 0,
     sudah_mengisi: 0,
     belum_mengisi: 0,
     persentase_selesai: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activities, setActivities] = useState<DashboardActivity[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +63,9 @@ export function DashboardView({
             periode_aktif: json.data.periode_aktif,
             ...json.data.statistik_partisipasi,
           });
+          setActivities(
+            Array.isArray(json.data.aktivitas_terbaru) ? json.data.aktivitas_terbaru : [],
+          );
         }
       })
       .catch((err: Error) => {
@@ -65,7 +79,7 @@ export function DashboardView({
   }, []);
 
   const belumPersen =
-    stats.total_alumni > 0
+    stats.total_peserta_periode > 0
       ? Math.round((100 - stats.persentase_selesai) * 10) / 10
       : 0;
   const bars = [
@@ -104,7 +118,7 @@ export function DashboardView({
           color="blue"
           label="Sudah Mengisi"
           value={loading ? "..." : stats.sudah_mengisi.toLocaleString("id-ID")}
-          detail={`${stats.persentase_selesai}% dari total alumni`}
+          detail={`${stats.persentase_selesai}% dari ${stats.total_peserta_periode} peserta periode`}
         />
         <StatCard
           icon="check"
@@ -197,43 +211,25 @@ export function DashboardView({
         <div className="panel-head">
           <div>
             <h2>Aktivitas terbaru</h2>
-            <p>Pembaruan data dalam 24 jam terakhir</p>
+            <p>Aktivitas sistem dalam 24 jam terakhir</p>
           </div>
-          <button className="text-action" onClick={() => navigate("logs")}>
+          <button type="button" className="text-action" onClick={() => navigate("logs")}>
             Lihat semua <Icon name="arrow" size={15} />
           </button>
         </div>
         <div className="activity-list">
-          <div>
-            <span className="activity-icon green">
-              <Icon name="check" />
-            </span>
-            <p>
-              <strong>Nadia Sari</strong> menyelesaikan kuesioner tracer study.
-              <small>12 menit yang lalu</small>
-            </p>
-            <b className="badge success">Selesai</b>
-          </div>
-          <div>
-            <span className="activity-icon blue">
-              <Icon name="users" />
-            </span>
-            <p>
-              <strong>18 data alumni baru</strong> berhasil diimpor ke sistem.
-              <small>1 jam yang lalu</small>
-            </p>
-            <b className="badge info">Data baru</b>
-          </div>
-          <div>
-            <span className="activity-icon orange">
-              <Icon name="clipboard" />
-            </span>
-            <p>
-              <strong>Kuesioner 2025</strong> diperbarui oleh Super Admin.
-              <small>3 jam yang lalu</small>
-            </p>
-            <b className="badge warning">Diperbarui</b>
-          </div>
+          {activities.length === 0 ? (
+            <p>Belum ada aktivitas dalam 24 jam terakhir.</p>
+          ) : activities.map((activity) => (
+            <div key={activity.id}>
+              <span className="activity-icon blue"><Icon name="history" /></span>
+              <p>
+                <strong>{activity.pengguna}</strong> {activity.aksi}
+                <small>{formatDateTimeWita(activity.waktu)}</small>
+              </p>
+              <b className="badge info">Aktivitas</b>
+            </div>
+          ))}
         </div>
       </section>
     </>

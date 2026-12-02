@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
+import { formatDateWita, formatTimeWita } from "../../utils";
 
 export function AlumniDashboardView({
   navigate,
@@ -14,34 +15,55 @@ export function AlumniDashboardView({
     : "Alumni";
 
   const [sudahMengisi, setSudahMengisi] = useState(false);
+  const [activePeriod, setActivePeriod] = useState<{
+    id: number;
+    nama_periode: string;
+    tahun_periode: number;
+    tanggal_selesai: string;
+  } | null>(null);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
-  const [lastUpdatedTime, setLastUpdatedTime] = useState(() => {
-    const now = new Date();
-    const hours = String(now.getHours()).padStart(2, "0");
-    const minutes = String(now.getMinutes()).padStart(2, "0");
-    return `${hours}.${minutes}`;
-  });
+  const [lastUpdatedTime, setLastUpdatedTime] = useState("");
+  const [statusError, setStatusError] = useState("");
+  const profileFields = [alumni?.nama_lengkap, alumni?.email_kontak, alumni?.no_telepon];
+  const profileCompletion = Math.round(
+    (profileFields.filter((value) => Boolean(value?.trim())).length / profileFields.length) * 100,
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     const token = localStorage.getItem("token");
-    if (!token) return;
+    if (!token) {
+      setStatusError("Sesi login berakhir. Silakan login kembali.");
+      return () => controller.abort();
+    }
+
     fetch("/api/alumni/kuesioner/status", {
+      signal: controller.signal,
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
       },
     })
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.status === "success" && json.sudah_mengisi) {
-          setSudahMengisi(true);
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json.message || "Gagal memuat status kuesioner.");
         }
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, "0");
-        const minutes = String(now.getMinutes()).padStart(2, "0");
-        setLastUpdatedTime(`${hours}.${minutes}`);
+        return json;
       })
-      .catch(() => {});
+      .then((json) => {
+        setActivePeriod(json.periode || null);
+        setSudahMengisi(Boolean(json.sudah_mengisi));
+        setStatusError("");
+        setLastUpdatedTime(formatTimeWita(new Date()));
+      })
+      .catch((error: Error) => {
+        if (error.name !== "AbortError") {
+          setStatusError(error.message || "Gagal memuat status kuesioner.");
+        }
+      });
+
+    return () => controller.abort();
   }, []);
 
   return (
@@ -58,41 +80,54 @@ export function AlumniDashboardView({
         </div>
       </section>
 
-      <section className="period-feature card">
-        <div className="period-feature-main">
-          <div className="period-top">
-            <div className="card-icon orange">
-              <AlumniIcon name="calendar" />
+      {statusError && <p className="error-state" role="alert">{statusError}</p>}
+      {activePeriod ? (
+        <section className="period-feature card">
+          <div className="period-feature-main">
+            <div className="period-top">
+              <div className="card-icon orange"><AlumniIcon name="calendar" /></div>
+              <span className="status-pill active">Periode aktif</span>
             </div>
-            <span className="status-pill active">Periode aktif</span>
+            <span className="eyebrow">TRACER STUDY {activePeriod.tahun_periode}</span>
+            <h2>{activePeriod.nama_periode}</h2>
+            <p>
+              Bagikan perkembangan terbaru untuk membantu kampus menyusun
+              kurikulum dan layanan alumni yang lebih relevan.
+            </p>
           </div>
-          <span className="eyebrow">TRACER STUDY 2024–2025</span>
-          <h2>Ceritakan perjalananmu setelah lulus.</h2>
-          <p>
-            Bagikan perkembangan terbaru untuk membantu kampus menyusun
-            kurikulum dan layanan alumni yang lebih relevan.
-          </p>
-        </div>
-        <div className="period-feature-side">
-          <div className="period-metrics">
-            <div>
-              <span>Tahun periode</span>
-              <strong>2024–2025</strong>
+          <div className="period-feature-side">
+            <div className="period-metrics">
+              <div>
+                <span>Tahun periode</span>
+                <strong>{activePeriod.tahun_periode}</strong>
+              </div>
+              <div>
+                <span>Batas pengisian</span>
+                <strong>{formatDateWita(activePeriod.tanggal_selesai)}</strong>
+              </div>
             </div>
-            <div>
-              <span>Batas pengisian</span>
-              <strong>31 Des 2025</strong>
-            </div>
+            <button
+              className="primary-button"
+              onClick={() => navigate("questionnaire")}
+              disabled={statusError !== ""}
+            >
+              {sudahMengisi ? "Lihat Jawaban Kuesioner" : "Mulai Kuesioner"}{" "}
+              <AlumniIcon name="arrow" size={18} />
+            </button>
           </div>
-          <button
-            className="primary-button"
-            onClick={() => navigate("questionnaire")}
-          >
-            {sudahMengisi ? "Lihat Jawaban Kuesioner" : "Mulai Kuesioner"}{" "}
-            <AlumniIcon name="arrow" size={18} />
-          </button>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="period-feature card">
+          <div className="period-feature-main">
+            <div className="period-top">
+              <div className="card-icon orange"><AlumniIcon name="calendar" /></div>
+              <span className="status-pill pending">Tidak ada periode aktif</span>
+            </div>
+            <h2>Belum ada kuesioner yang dapat diisi.</h2>
+            <p>Periode tracer study akan tampil di sini setelah dibuka untuk program studimu.</p>
+          </div>
+        </section>
+      )}
 
       <section className="section-block">
         <div className="section-title">
@@ -100,7 +135,9 @@ export function AlumniDashboardView({
             <span className="eyebrow">RINGKASAN AKUN</span>
             <h2>Yang perlu kamu selesaikan</h2>
           </div>
-          <span className="updated">Diperbarui hari ini, {lastUpdatedTime}</span>
+          <span className="updated">
+            {lastUpdatedTime ? `Diperbarui hari ini, ${lastUpdatedTime}` : "Status belum diperbarui"}
+          </span>
         </div>
         <div className="status-grid">
           <article
@@ -113,15 +150,12 @@ export function AlumniDashboardView({
             </div>
             <div>
               <span>Kelengkapan profil</span>
-              <strong className="text-green">100% lengkap</strong>
+              <strong className="text-green">{profileCompletion}% lengkap</strong>
               <p>
                 Terakhir diperbarui{" "}
                 {alumni?.updated_at
-                  ? new Date(alumni.updated_at).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                    })
-                  : "Hari ini"}
+                  ? formatDateWita(alumni.updated_at)
+                  : "Belum diperbarui"}
               </p>
             </div>
             <AlumniIcon name="check" size={18} />
@@ -139,7 +173,7 @@ export function AlumniDashboardView({
               <strong className={sudahMengisi ? "text-green" : "text-red"}>
                 {sudahMengisi ? "Sudah diisi" : "Belum diisi"}
               </strong>
-              <p>Data periode 2024–2025</p>
+              <p>{activePeriod?.nama_periode || "Tidak ada periode aktif"}</p>
             </div>
             <AlumniIcon name={sudahMengisi ? "check" : "chevron"} size={18} />
           </article>
@@ -153,8 +187,10 @@ export function AlumniDashboardView({
             </div>
             <div>
               <span>Status periode</span>
-              <strong className="text-blue">Sedang aktif</strong>
-              <p>Periode 2024–2025 · berakhir 31 Des</p>
+              <strong className={activePeriod ? "text-blue" : "text-red"}>
+                {activePeriod ? "Sedang aktif" : "Tidak aktif"}
+              </strong>
+              <p>{activePeriod?.nama_periode || "Belum ada periode tracer study"}</p>
             </div>
             <AlumniIcon name="check" size={18} />
           </article>

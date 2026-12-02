@@ -15,6 +15,45 @@ export function formatDate(dateStr: string): string {
     }
 }
 
+export function formatDateWita(dateStr: string | null | undefined): string {
+    if (!dateStr) return '-';
+
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Makassar',
+    }).format(date);
+}
+
+export function formatDateTimeWita(dateStr: string | null | undefined): string {
+    if (!dateStr) return '-';
+
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Makassar',
+    }).format(date);
+}
+
+export function formatTimeWita(date: Date): string {
+    return new Intl.DateTimeFormat('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: 'Asia/Makassar',
+    }).format(date).replace(':', '.');
+}
+
 export function formatPercentage(value: number, total: number): string {
     if (total === 0) return '0%';
     const pct = Math.round((value / total) * 100);

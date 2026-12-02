@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniLogo } from "../components/AlumniLogo";
+import { roleFromServer } from "../../utils/auth";
 
 export function AlumniLoginView({
   onLogin,
@@ -9,11 +10,14 @@ export function AlumniLoginView({
   onLogin: () => void;
   onSwitchToAdmin?: () => void;
 }) {
-  const [identifier, setIdentifier] = useState("putrayasamd80@gmail.com");
-  const [password, setPassword] = useState("123456");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -29,7 +33,7 @@ export function AlumniLoginView({
         },
         body: JSON.stringify({
           login_id: identifier,
-          password: password,
+          password,
         }),
       });
 
@@ -40,6 +44,11 @@ export function AlumniLoginView({
         return;
       }
 
+      if (roleFromServer(json.data?.user?.role?.nama_role) !== "alumni") {
+        setError("Akun ini bukan akun alumni. Silakan masuk melalui portal pengelola.");
+        return;
+      }
+
       localStorage.setItem("token", json.data.access_token);
       localStorage.setItem("role", "alumni");
       localStorage.setItem("portal", "alumni");
@@ -47,8 +56,38 @@ export function AlumniLoginView({
         localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
       }
       onLogin();
-    } catch (err) {
+    } catch {
       setError("Gagal terhubung ke server backend");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitForgotPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setForgotMessage("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/forgot-password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const json = await response.json();
+
+      if (!response.ok) {
+        setError(json.message || "Gagal mengirim permintaan reset kata sandi.");
+        return;
+      }
+
+      setForgotMessage(json.message || "Jika email terdaftar, tautan reset akan dikirim.");
+    } catch {
+      setError("Gagal terhubung ke server backend.");
     } finally {
       setLoading(false);
     }
@@ -75,92 +114,138 @@ export function AlumniLoginView({
         </div>
       </section>
       <section className="login-panel">
-        <form className="login-form" onSubmit={submit}>
-          <span className="eyebrow">SELAMAT DATANG</span>
-          <h1>Masuk ke akun alumni</h1>
-          <p>Lanjutkan kontribusimu bersama keluarga besar FAST.</p>
-          <label>
-            Email atau NIM
-            <input
-              type="text"
-              placeholder="Masukkan email atau NIM"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              required
-            />
-          </label>
-          <label>
-            Kata sandi
-            <input
-              type="password"
-              placeholder="Masukkan kata sandi"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
-          <div className="login-options">
+        {forgotPassword ? (
+          <form className="login-form" onSubmit={submitForgotPassword}>
+            <span className="eyebrow">PEMULIHAN AKUN</span>
+            <h1>Lupa kata sandi?</h1>
+            <p>Masukkan email akun untuk menerima tautan reset.</p>
             <label>
+              Email akun
               <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-              />{" "}
-              Ingat saya
+                type="email"
+                placeholder="Masukkan email akun"
+                value={forgotEmail}
+                onChange={(event) => setForgotEmail(event.target.value)}
+                autoComplete="email"
+                required
+              />
             </label>
-            <button
-              type="button"
-              onClick={() => alert("Silakan hubungi admin prodi untuk reset password.")}
-            >
-              Lupa kata sandi?
-            </button>
-          </div>
-          {error && (
-            <div style={{ color: "var(--red)", fontSize: "12px", marginBottom: "14px", fontWeight: "500" }}>
-              {error}
-            </div>
-          )}
-          <button className="primary-button login-button" type="submit" disabled={loading}>
-            {loading ? (
-              "Memverifikasi..."
-            ) : (
-              <>
-                Masuk ke portal <AlumniIcon name="arrow" size={18} />
-              </>
+            {error && (
+              <div role="alert" style={{ color: "var(--red)", fontSize: "12px", marginBottom: "14px" }}>
+                {error}
+              </div>
             )}
-          </button>
-          <small>
-            Belum memiliki akun?{" "}
-            <button
-              type="button"
-              onClick={() =>
-                alert("Pendaftaran akun alumni dikelola oleh Fakultas dan Program Studi.")
-              }
-            >
-              Hubungi admin program studi
+            {forgotMessage && <p role="status">{forgotMessage}</p>}
+            <button className="primary-button login-button" type="submit" disabled={loading}>
+              {loading ? "Mengirim..." : "Kirim tautan reset"}
             </button>
-          </small>
-
-          {onSwitchToAdmin && (
-            <div
-              style={{
-                marginTop: "24px",
-                paddingTop: "16px",
-                borderTop: "1px solid var(--line)",
-                textAlign: "center",
-              }}
-            >
+            <small>
               <button
                 type="button"
-                className="secondary-button"
-                style={{ width: "100%", fontSize: "11px" }}
-                onClick={onSwitchToAdmin}
+                onClick={() => {
+                  setForgotPassword(false);
+                  setError("");
+                  setForgotMessage("");
+                }}
               >
-                Masuk sebagai Pengelola / Admin
+                Kembali ke login
+              </button>
+            </small>
+          </form>
+        ) : (
+          <form className="login-form" onSubmit={submit}>
+            <span className="eyebrow">SELAMAT DATANG</span>
+            <h1>Masuk ke akun alumni</h1>
+            <p>Lanjutkan kontribusimu bersama keluarga besar FAST.</p>
+            <label>
+              Email atau NIM
+              <input
+                type="text"
+                placeholder="Masukkan email atau NIM"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                autoComplete="username"
+                required
+              />
+            </label>
+            <label>
+              Kata sandi
+              <input
+                type="password"
+                placeholder="Masukkan kata sandi"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            <div className="login-options">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                />{" "}
+                Ingat saya
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(identifier.includes("@") ? identifier : "");
+                  setForgotPassword(true);
+                  setError("");
+                }}
+              >
+                Lupa kata sandi?
               </button>
             </div>
-          )}
-        </form>
+            {error && (
+              <div role="alert" style={{ color: "var(--red)", fontSize: "12px", marginBottom: "14px" }}>
+                {error}
+              </div>
+            )}
+            <button className="primary-button login-button" type="submit" disabled={loading}>
+              {loading ? (
+                "Memverifikasi..."
+              ) : (
+                <>
+                  Masuk ke portal <AlumniIcon name="arrow" size={18} />
+                </>
+              )}
+            </button>
+            <small>
+              Belum memiliki akun?{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  alert("Pendaftaran akun alumni dikelola oleh Fakultas dan Program Studi.")
+                }
+              >
+                Hubungi admin program studi
+              </button>
+            </small>
+          </form>
+        )}
+
+        {onSwitchToAdmin && (
+          <div
+            style={{
+              marginTop: "24px",
+              paddingTop: "16px",
+              borderTop: "1px solid var(--line)",
+              textAlign: "center",
+            }}
+          >
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ width: "100%", fontSize: "11px" }}
+              onClick={onSwitchToAdmin}
+            >
+              Masuk sebagai Pengelola / Admin
+            </button>
+          </div>
+        )}
       </section>
     </main>
   );

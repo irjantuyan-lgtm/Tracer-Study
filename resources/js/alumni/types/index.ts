@@ -37,17 +37,17 @@ export interface AlumniNavItem {
 
 export interface RiwayatPekerjaanItem {
   id: number;
+  urutan_data: number;
   nama_instansi_perusahaan: string;
-  status_pekerjaan: "Penuh Waktu" | "Wiraswasta" | "BUMN" | "ASN" | "Freelance";
-  jabatan: string;
-  periode: string;
-  is_utama: boolean;
+  status_pekerjaan: "Swasta" | "Wiraswasta" | "ASN";
+  jabatan: string | null;
 }
 
 export interface AlumniData {
   id?: number;
   user_id?: number;
   prodi_id?: number;
+  updated_at?: string | null;
   nama_lengkap: string;
   nim: string;
   program_studi?: string | { id?: number; nama_prodi: string; kode_prodi?: string };
@@ -66,15 +66,7 @@ export interface AlumniData {
   institusi_lanjut?: string;
   prodi_lanjut?: string;
   detail_lanjut_studi?: string | null;
-  pekerjaan?: RiwayatPekerjaanItem[];
-  riwayat_pekerjaan?: Array<{
-    id?: number;
-    urutan_data?: number;
-    status_pekerjaan?: string;
-    nama_instansi_perusahaan?: string;
-    jabatan?: string;
-    pendapatan?: string;
-  }>;
+  riwayat_pekerjaan?: RiwayatPekerjaanItem[];
 }
 
 export interface KuesionerAnswers {

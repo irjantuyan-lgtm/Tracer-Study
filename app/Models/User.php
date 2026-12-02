@@ -17,6 +17,8 @@ class User extends Authenticatable
         'role_id',
         'prodi_id',
         'is_active',
+        'notifikasi_email',
+        'pengingat_kuesioner',
     ];
 
     protected $hidden = [
@@ -29,6 +31,8 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'notifikasi_email' => 'boolean',
+            'pengingat_kuesioner' => 'boolean',
         ];
     }
 

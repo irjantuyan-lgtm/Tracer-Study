@@ -74,7 +74,19 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
           const answerMap: Record<number, AnswerValue> = {};
           for (const answer of answersFromServer) {
             if (answer.pertanyaan_id) {
-              answerMap[answer.pertanyaan_id] = answer.teks_jawaban ?? "";
+              const storedAnswer = answer.teks_jawaban ?? "";
+              if (typeof storedAnswer === "string" && storedAnswer.startsWith("[")) {
+                try {
+                  const decodedAnswer: unknown = JSON.parse(storedAnswer);
+                  answerMap[answer.pertanyaan_id] = Array.isArray(decodedAnswer)
+                    ? decodedAnswer.filter((value): value is string => typeof value === "string")
+                    : storedAnswer;
+                } catch {
+                  answerMap[answer.pertanyaan_id] = storedAnswer;
+                }
+              } else {
+                answerMap[answer.pertanyaan_id] = storedAnswer;
+              }
             }
           }
           setAnswers(answerMap);

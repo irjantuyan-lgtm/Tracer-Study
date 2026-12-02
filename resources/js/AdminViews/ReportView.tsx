@@ -1,183 +1,205 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlumniApiItem, PeriodeApiItem, ProdiApiItem, Role } from "../types";
+import { useEffect, useState } from "react";
+import { PeriodeApiItem, ProdiApiItem, Role } from "../types";
 import { PageIntro, Button, StatCard } from "../components/common";
+import { formatDateTimeWita } from "../utils";
 
 interface StatistikData {
+  periode_id: number | null;
   periode_aktif: string;
+  program_studi: string;
   statistik_partisipasi: {
     total_alumni: number;
     sudah_mengisi: number;
     belum_mengisi: number;
     persentase_selesai: number;
   };
+  per_prodi: Array<{
+    prodi_id: number;
+    nama_prodi: string;
+    total_alumni: number;
+    sudah_mengisi: number;
+    persentase_selesai: number;
+  }>;
+}
+
+function requestHeaders(): HeadersInit {
+  const token = localStorage.getItem("token");
+
+  return {
+    Accept: "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+function reportParams(periodeId: string, prodiId: string): string {
+  const params = new URLSearchParams();
+  if (periodeId !== "all") params.set("periode_id", periodeId);
+  if (prodiId !== "all") params.set("prodi_id", prodiId);
+
+  return params.toString();
+}
+
+function csvCell(value: unknown): string {
+  const text = String(value ?? "");
+  const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
+
+  return `"${safeText.replace(/"/g, '""')}"`;
 }
 
 export function ReportView({ notify, role }: { notify: (s: string) => void; role: Role }) {
   const [stat, setStat] = useState<StatistikData | null>(null);
   const [prodiList, setProdiList] = useState<ProdiApiItem[]>([]);
   const [periodeList, setPeriodeList] = useState<PeriodeApiItem[]>([]);
-  const [alumniList, setAlumniList] = useState<AlumniApiItem[]>([]);
   const [selectedPeriode, setSelectedPeriode] = useState("all");
   const [selectedProdi, setSelectedProdi] = useState("all");
+  const [appliedPeriode, setAppliedPeriode] = useState("all");
   const [appliedProdi, setAppliedProdi] = useState("all");
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
-  const fetchData = async () => {
+  const fetchReport = async (periodeId: string, prodiId: string): Promise<boolean> => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("token");
-      const headers = {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
+      const params = reportParams(periodeId, prodiId);
+      const response = await fetch(`/api/laporan/progres${params ? `?${params}` : ""}`, {
+        headers: requestHeaders(),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.data) {
+        notify(json.message || "Gagal memuat data laporan.");
+        return false;
+      }
 
-      const [statRes, prodiRes, periodeRes, alumniRes] = await Promise.all([
-        fetch("/api/dashboard/statistik", { headers }),
-        fetch("/api/program-studi", { headers }),
-        fetch("/api/periode", { headers }),
-        fetch("/api/alumni", { headers }),
-      ]);
-
-      const [statJson, prodiJson, periodeJson, alumniJson] = await Promise.all([
-        statRes.json().catch(() => ({})),
-        prodiRes.json().catch(() => ({})),
-        periodeRes.json().catch(() => ({})),
-        alumniRes.json().catch(() => ({})),
-      ]);
-
-      if (statRes.ok && statJson.data) {
-        setStat(statJson.data);
-      }
-      if (prodiRes.ok && Array.isArray(prodiJson.data)) {
-        setProdiList(prodiJson.data);
-      }
-      if (periodeRes.ok && Array.isArray(periodeJson.data)) {
-        setPeriodeList(periodeJson.data);
-        const aktif = periodeJson.data.find((p: PeriodeApiItem) => p.status === "Aktif");
-        if (aktif) setSelectedPeriode(String(aktif.id));
-      }
-      if (alumniRes.ok && Array.isArray(alumniJson.data)) {
-        setAlumniList(alumniJson.data);
-      }
-      setLastUpdated(
-        new Date().toLocaleString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      );
+      setStat(json.data as StatistikData);
+      setAppliedPeriode(periodeId);
+      setAppliedProdi(prodiId);
+      setLastUpdated(formatDateTimeWita(new Date().toISOString()));
+      return true;
     } catch {
-      notify("Gagal memuat data laporan dari server");
+      notify("Gagal terhubung ke server saat memuat laporan.");
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    let active = true;
 
-  const filteredStats = useMemo(() => {
-    if (appliedProdi === "all" && stat?.statistik_partisipasi) {
-      return stat.statistik_partisipasi;
-    }
-    const prodiIdNum = Number(appliedProdi);
-    const filtered =
-      appliedProdi === "all"
-        ? alumniList
-        : alumniList.filter((a) => a.prodi_id === prodiIdNum);
-    const total = filtered.length;
-    const sudah = filtered.filter((a) =>
-      (a.status_alumni || "").toLowerCase().includes("sudah"),
-    ).length;
-    const belum = Math.max(total - sudah, 0);
-    const pct = total > 0 ? Math.round((sudah / total) * 1000) / 10 : 0;
-    return {
-      total_alumni: total,
-      sudah_mengisi: sudah,
-      belum_mengisi: belum,
-      persentase_selesai: pct,
+    const loadFilters = async () => {
+      try {
+        const [prodiResponse, periodeResponse] = await Promise.all([
+          fetch("/api/program-studi", { headers: requestHeaders() }),
+          fetch("/api/periode", { headers: requestHeaders() }),
+        ]);
+        const [prodiJson, periodeJson] = await Promise.all([
+          prodiResponse.json(),
+          periodeResponse.json(),
+        ]);
+
+        if (!prodiResponse.ok || !periodeResponse.ok) {
+          throw new Error(prodiJson.message || periodeJson.message || "Gagal memuat filter laporan.");
+        }
+
+        const programs: ProdiApiItem[] = Array.isArray(prodiJson.data) ? prodiJson.data : [];
+        const periods: PeriodeApiItem[] = Array.isArray(periodeJson.data) ? periodeJson.data : [];
+        if (!active) return;
+
+        setProdiList(programs);
+        setPeriodeList(periods);
+        const currentPeriod = periods.find((period) => period.status === "Aktif");
+        const initialPeriod = currentPeriod ? String(currentPeriod.id) : "all";
+        setSelectedPeriode(initialPeriod);
+        await fetchReport(initialPeriod, "all");
+      } catch (error) {
+        if (active) {
+          notify(error instanceof Error ? error.message : "Gagal memuat filter laporan.");
+          setLoading(false);
+        }
+      }
     };
-  }, [appliedProdi, stat, alumniList]);
 
-  const prodiBars = useMemo(() => {
-    if (prodiList.length === 0) return [];
-    const targetList =
-      appliedProdi === "all"
-        ? prodiList
-        : prodiList.filter((p) => String(p.id) === appliedProdi);
-    return targetList.map((p) => {
-      const items = alumniList.filter((a) => a.prodi_id === p.id);
-      const total = items.length;
-      const sudah = items.filter((a) =>
-        (a.status_alumni || "").toLowerCase().includes("sudah"),
-      ).length;
-      const pct = total > 0 ? Math.round((sudah / total) * 100) : 0;
-      return { name: p.nama_prodi, pct, total, sudah };
-    });
-  }, [prodiList, alumniList, appliedProdi]);
+    void loadFilters();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCetakPdf = async () => {
     setDownloadingPdf(true);
     try {
-      const token = localStorage.getItem("token");
-      const res = await fetch("/api/laporan/cetak-progres", {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+      const params = reportParams(appliedPeriode, appliedProdi);
+      const response = await fetch(`/api/laporan/cetak-progres${params ? `?${params}` : ""}`, {
+        headers: requestHeaders(),
       });
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        notify(json.message || "Gagal mencetak PDF laporan progres");
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        notify(json.message || "Gagal mencetak PDF laporan progres.");
         return;
       }
-      const blob = await res.blob();
+
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "Laporan_Progres_Tracer_Study.pdf";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Laporan_Progres_Tracer_Study.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
       URL.revokeObjectURL(url);
-      notify("PDF progres kuesioner berhasil diunduh");
+      notify("PDF progres kuesioner berhasil diunduh.");
     } catch {
-      notify("Gagal terhubung ke server saat mencetak PDF");
+      notify("Gagal terhubung ke server saat mencetak PDF.");
     } finally {
       setDownloadingPdf(false);
     }
   };
 
   const handleExportCsv = () => {
+    if (!stat) {
+      notify("Data laporan belum tersedia.");
+      return;
+    }
+
     const rows = [
-      ["Periode Aktif", stat?.periode_aktif || "-"],
-      ["Total Alumni", String(filteredStats.total_alumni)],
-      ["Sudah Mengisi", String(filteredStats.sudah_mengisi)],
-      ["Belum Mengisi", String(filteredStats.belum_mengisi)],
-      ["Tingkat Partisipasi (%)", `${filteredStats.persentase_selesai}%`],
+      ["Periode", stat.periode_aktif],
+      ["Program Studi", stat.program_studi],
+      ["Total Alumni", String(stat.statistik_partisipasi.total_alumni)],
+      ["Sudah Mengisi", String(stat.statistik_partisipasi.sudah_mengisi)],
+      ["Belum Mengisi", String(stat.statistik_partisipasi.belum_mengisi)],
+      ["Tingkat Partisipasi (%)", `${stat.statistik_partisipasi.persentase_selesai}%`],
       [],
       ["Program Studi", "Total Alumni", "Sudah Mengisi", "Persentase (%)"],
-      ...prodiBars.map((b) => [b.name, String(b.total), String(b.sudah), `${b.pct}%`]),
+      ...stat.per_prodi.map((program) => [
+        program.nama_prodi,
+        String(program.total_alumni),
+        String(program.sudah_mengisi),
+        `${program.persentase_selesai}%`,
+      ]),
     ];
     const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .map((row) => row.map(csvCell).join(","))
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "Laporan_Progres_Tracer_Study.csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Laporan_Progres_Tracer_Study.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
     URL.revokeObjectURL(url);
-    notify("Laporan progres berhasil diekspor ke CSV");
+    notify("Laporan progres berhasil diekspor ke CSV.");
   };
 
+  const filteredStats = stat?.statistik_partisipasi ?? {
+    total_alumni: 0,
+    sudah_mengisi: 0,
+    belum_mengisi: 0,
+    persentase_selesai: 0,
+  };
+  const prodiBars = stat?.per_prodi ?? [];
   const pct = filteredStats.persentase_selesai;
   const belumPct = Math.max(Math.round((100 - pct) * 10) / 10, 0);
 
@@ -192,17 +214,10 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
             <b className="badge info large">Mode Lihat</b>
           ) : (
             <div className="action-row">
-              <Button
-                variant="secondary"
-                icon="download"
-                onClick={handleExportCsv}
-              >
+              <Button variant="secondary" icon="download" onClick={handleExportCsv}>
                 Excel / CSV
               </Button>
-              <Button
-                icon="download"
-                onClick={handleCetakPdf}
-              >
+              <Button icon="download" onClick={handleCetakPdf} disabled={downloadingPdf}>
                 {downloadingPdf ? "Menyiapkan PDF..." : "Cetak PDF"}
               </Button>
             </div>
@@ -214,48 +229,40 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
           Periode
           <select
             value={selectedPeriode}
-            onChange={(e) => setSelectedPeriode(e.target.value)}
+            onChange={(event) => setSelectedPeriode(event.target.value)}
           >
-            {periodeList.length === 0 ? (
-              <option value="all">
-                {stat?.periode_aktif || "Semua Periode"}
+            <option value="all">Semua Periode</option>
+            {periodeList.map((period) => (
+              <option key={period.id} value={String(period.id)}>
+                {period.nama_periode} ({period.status})
               </option>
-            ) : (
-              periodeList.map((p) => (
-                <option key={p.id} value={String(p.id)}>
-                  {p.nama_periode} ({p.status})
-                </option>
-              ))
-            )}
+            ))}
           </select>
         </label>
         <label>
           Program Studi
           <select
             value={selectedProdi}
-            onChange={(e) => setSelectedProdi(e.target.value)}
+            onChange={(event) => setSelectedProdi(event.target.value)}
           >
             <option value="all">Semua Program Studi</option>
-            {prodiList.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.nama_prodi}
+            {prodiList.map((program) => (
+              <option key={program.id} value={String(program.id)}>
+                {program.nama_prodi}
               </option>
             ))}
           </select>
         </label>
         <Button
+          disabled={loading}
           onClick={() => {
-            setAppliedProdi(selectedProdi);
-            fetchData();
-            notify("Filter laporan diterapkan");
+            void fetchReport(selectedPeriode, selectedProdi);
           }}
         >
           Terapkan Filter
         </Button>
         <span>
-          {loading
-            ? "Memuat data..."
-            : `Terakhir diperbarui: ${lastUpdated || "-"}`}
+          {loading ? "Memuat data..." : `Terakhir diperbarui: ${lastUpdated || "-"}`}
         </span>
       </section>
       <section className="stats-grid report-stats">
@@ -264,7 +271,7 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
           color="orange"
           label="Total Alumni"
           value={filteredStats.total_alumni.toLocaleString("id-ID")}
-          detail={stat?.periode_aktif ? `Periode: ${stat.periode_aktif}` : "Data terdata di sistem"}
+          detail={`Periode: ${stat?.periode_aktif || "-"}`}
         />
         <StatCard
           icon="check"
@@ -285,7 +292,7 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
           color="purple"
           label="Tingkat Partisipasi"
           value={`${pct}%`}
-          detail={stat?.periode_aktif || "Periode aktif"}
+          detail={stat?.program_studi || "Semua Program Studi"}
         />
       </section>
       <section className="report-grid">
@@ -306,12 +313,12 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
               </p>
             ) : (
               prodiBars.map((bar) => (
-                <div key={bar.name}>
-                  <span>{bar.pct}%</span>
+                <div key={bar.prodi_id}>
+                  <span>{bar.persentase_selesai}%</span>
                   <div>
-                    <i style={{ height: `${Math.max(bar.pct * 2.8, 6)}px` }} />
+                    <i style={{ height: `${Math.max(bar.persentase_selesai * 2.8, 6)}px` }} />
                   </div>
-                  <small>{bar.name}</small>
+                  <small>{bar.nama_prodi}</small>
                 </div>
               ))
             )}
@@ -339,13 +346,11 @@ export function ReportView({ notify, role }: { notify: (s: string) => void; role
             <div className="legend-list">
               <span>
                 <i className="green-dot" />
-                Sudah mengisi{" "}
-                <b>{filteredStats.sudah_mengisi.toLocaleString("id-ID")}</b>
+                Sudah mengisi <b>{filteredStats.sudah_mengisi.toLocaleString("id-ID")}</b>
               </span>
               <span>
                 <i className="orange-dot" />
-                Belum mengisi{" "}
-                <b>{filteredStats.belum_mengisi.toLocaleString("id-ID")}</b>
+                Belum mengisi <b>{filteredStats.belum_mengisi.toLocaleString("id-ID")}</b>
               </span>
             </div>
           </div>

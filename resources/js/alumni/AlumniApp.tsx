@@ -8,11 +8,12 @@ import { AlumniQuestionnaireForm } from "./views/AlumniQuestionnaireForm";
 import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
 import { AlumniLoginView } from "./views/AlumniLoginView";
+import { revokeCurrentSession } from "../utils/auth";
 import "./alumni.css";
 
 export interface AlumniAppProps {
   initialLoggedIn?: boolean;
-  onLogout?: () => void;
+  onLogout?: (revoked: boolean) => void;
   onSwitchPortal?: () => void;
 }
 
@@ -90,6 +91,9 @@ export function AlumniApp({
       if (res.ok && json.status === "success" && json.data) {
         setAlumni(json.data);
         localStorage.setItem("alumni_data", JSON.stringify(json.data));
+      } else if (res.status === 404) {
+        setAlumni(null);
+        localStorage.removeItem("alumni_data");
       }
     } catch {
       // Jika offline atau error, tetap gunakan data cache di state
@@ -114,7 +118,8 @@ export function AlumniApp({
     [page]
   );
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const revoked = await revokeCurrentSession();
     setLoggedIn(false);
     setAlumni(null);
     localStorage.removeItem("token");
@@ -125,9 +130,7 @@ export function AlumniApp({
     if (window.location.hash) {
       window.location.hash = "";
     }
-    if (onLogout) {
-      onLogout();
-    }
+    onLogout?.(revoked);
   };
 
   return (

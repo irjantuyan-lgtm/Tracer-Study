@@ -52,10 +52,11 @@ class AlumniManagementController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'required|exists:program_studi,id',
-            'nim' => 'required|unique:alumni,nim',
+            'nim' => 'required|string|max:20|unique:alumni,nim',
             'nama_lengkap' => 'required|string|max:150',
-            'tahun_lulus' => 'required|integer',
-            'email' => 'required|email|unique:users,username',
+            'tahun_lulus' => ['required', 'integer', 'min:1900', 'max:'.(now()->year + 1)],
+            'email' => 'required|email|max:100|unique:users,username|unique:users,email',
+            'password' => 'required|string|min:8',
             'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
@@ -68,39 +69,38 @@ class AlumniManagementController extends Controller
             return response()->json(['message' => 'Anda hanya boleh menambah alumni pada program studi Anda sendiri'], 403);
         }
 
-        // Memulai Transaksi Database
-        DB::beginTransaction();
-
         try {
             $roleAlumni = Role::where('nama_role', 'Alumni')->firstOrFail();
+            $validated = $validator->validated();
+            $initialPassword = $validated['password'];
+            unset($validated['password']);
 
-            $user = User::create([
-                'username' => $request->email,
-                'email' => $request->email,
-                'password' => Hash::make($request->password ?? '123456'),
-                'role_id' => $roleAlumni->id,
-                'is_active' => true,
-            ]);
+            $alumni = DB::transaction(function () use ($validated, $initialPassword, $roleAlumni, $request) {
+                $user = User::create([
+                    'username' => $validated['email'],
+                    'email' => $validated['email'],
+                    'password' => Hash::make($initialPassword),
+                    'role_id' => $roleAlumni->id,
+                    'is_active' => true,
+                ]);
 
-            $data = $validator->validated();
-            $data['user_id'] = $user->id;
-            $data['email_kontak'] = $request->email;
+                $data = $validated;
+                $data['user_id'] = $user->id;
+                $data['email_kontak'] = $validated['email'];
 
-            if ($request->hasFile('foto_profil')) {
-                $file = $request->file('foto_profil');
-                $dir = public_path('uploads/profil_alumni');
-                if (! file_exists($dir)) {
-                    mkdir($dir, 0755, true);
+                if ($request->hasFile('foto_profil')) {
+                    $file = $request->file('foto_profil');
+                    $dir = public_path('uploads/profil_alumni');
+                    if (! file_exists($dir)) {
+                        mkdir($dir, 0755, true);
+                    }
+                    $filename = uniqid('alumni_', true).'.'.$file->getClientOriginalExtension();
+                    $file->move($dir, $filename);
+                    $data['foto_profil'] = '/uploads/profil_alumni/'.$filename;
                 }
-                $filename = uniqid('alumni_', true).'.'.$file->getClientOriginalExtension();
-                $file->move($dir, $filename);
-                $data['foto_profil'] = '/uploads/profil_alumni/'.$filename;
-            }
 
-            $alumni = Alumni::create($data);
-
-            // Jika semua berhasil, simpan permanen (Commit)
-            DB::commit();
+                return Alumni::create($data);
+            });
 
             if (class_exists('App\Models\AuditLog')) {
                 AuditLog::catat('Menambah alumni', 'alumni', $alumni->id);
@@ -113,13 +113,11 @@ class AlumniManagementController extends Controller
             ], 201);
 
         } catch (Exception $e) {
-            // Jika ada yang gagal, batalkan semua (Rollback) agar tidak ada data parsial
-            DB::rollBack();
+            report($e);
 
             return response()->json([
                 'status' => 'error',
                 'message' => 'Terjadi kesalahan sistem saat menyimpan data',
-                'error_detail' => $e->getMessage(),
             ], 500);
         }
     }
@@ -286,13 +284,15 @@ class AlumniManagementController extends Controller
                 'message' => 'Proses import alumni selesai.',
                 'imported' => $import->getImportedCount(),
                 'skipped' => $import->getSkippedCount(),
+                'errors' => $import->getErrors(),
             ], 200);
 
         } catch (Exception $e) {
+            report($e);
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal mengimpor data. Pastikan format kolom Excel sesuai template.',
-                'error_detail' => $e->getMessage(),
             ], 500);
         }
     }

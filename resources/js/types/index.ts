@@ -132,6 +132,14 @@ export interface DosenApiItem {
   } | null;
 }
 
+export interface PegawaiApiItem {
+  id: number;
+  nip: string;
+  nama_lengkap: string;
+  unit_kerja: string;
+  status_pegawai: "Aktif" | "Non-Aktif";
+}
+
 export interface ProdiApiItem {
   id: number;
   kode_prodi: string;
@@ -157,6 +165,7 @@ export interface ModalData {
   alumni?: AlumniApiItem;
   periode?: PeriodeApiItem;
   dosen?: DosenApiItem;
+  pegawai?: PegawaiApiItem;
   prodi?: ProdiApiItem;
   userItem?: UserApiItem;
   pertanyaan?: PertanyaanApiItem;

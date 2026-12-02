@@ -6,6 +6,7 @@ use App\Models\Alumni;
 use App\Models\InstrumenTemplate;
 use App\Models\JawabanDetail;
 use App\Models\PeriodeTracer;
+use App\Models\PermohonanRevisi;
 use App\Models\Pertanyaan;
 use App\Models\ProgramStudi;
 use App\Models\Respons;
@@ -29,6 +30,22 @@ class QuestionnaireSubmissionTest extends TestCase
         $this->assertDatabaseCount('periode_tracer', 0);
         $this->assertDatabaseCount('instrumen_template', 0);
         $this->assertDatabaseCount('pertanyaan', 0);
+    }
+
+    public function test_questionnaire_is_not_available_before_the_active_period_starts(): void
+    {
+        $alumni = $this->createAlumni(true);
+        $alumni['period']->update(['tanggal_mulai' => '2025-06-16']);
+
+        $this->actingAs($alumni['user'])
+            ->getJson('/api/alumni/kuesioner/status')
+            ->assertOk()
+            ->assertJsonPath('periode', null)
+            ->assertJsonPath('sudah_mengisi', false);
+
+        $this->actingAs($alumni['user'])
+            ->getJson('/api/alumni/kuesioner/soal')
+            ->assertNotFound();
     }
 
     public function test_submission_requires_every_required_question(): void
@@ -111,6 +128,59 @@ class QuestionnaireSubmissionTest extends TestCase
         ]);
     }
 
+    public function test_revision_request_uses_the_alumnis_program_active_period(): void
+    {
+        $alumni = $this->createAlumni();
+        $otherProgram = ProgramStudi::create([
+            'kode_prodi' => 'OTHER',
+            'nama_prodi' => 'Prodi Lain',
+            'jenjang' => 'S1',
+        ]);
+        $otherInstrument = InstrumenTemplate::create([
+            'nama_template' => 'Instrumen Prodi Lain',
+            'tipe_pemilik' => 'Snapshot',
+            'prodi_id' => $otherProgram->id,
+        ]);
+        PeriodeTracer::create([
+            'prodi_id' => $otherProgram->id,
+            'nama_periode' => 'Periode Prodi Lain',
+            'tahun_periode' => 2025,
+            'instrumen_snapshot_id' => $otherInstrument->id,
+            'tanggal_mulai' => '2025-01-01',
+            'tanggal_selesai' => '2025-12-31',
+            'status' => 'Aktif',
+        ]);
+        $ownInstrument = InstrumenTemplate::create([
+            'nama_template' => 'Instrumen Prodi Alumni',
+            'tipe_pemilik' => 'Snapshot',
+            'prodi_id' => $alumni['prodi']->id,
+        ]);
+        $ownPeriod = PeriodeTracer::create([
+            'prodi_id' => $alumni['prodi']->id,
+            'nama_periode' => 'Periode Prodi Alumni',
+            'tahun_periode' => 2025,
+            'instrumen_snapshot_id' => $ownInstrument->id,
+            'tanggal_mulai' => '2025-01-01',
+            'tanggal_selesai' => '2025-12-31',
+            'status' => 'Aktif',
+        ]);
+        $respons = Respons::create([
+            'periode_id' => $ownPeriod->id,
+            'alumni_id' => $alumni['profile']->id,
+            'status_pengisian' => 'Terkirim',
+            'waktu_kirim' => now(),
+        ]);
+
+        $this->actingAs($alumni['user'])
+            ->postJson('/api/alumni/kuesioner/ajukan-revisi', [
+                'alasan_perubahan' => 'Perlu memperbaiki jawaban pekerjaan.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.respons_id', $respons->id);
+
+        $this->assertSame(1, PermohonanRevisi::query()->where('respons_id', $respons->id)->count());
+    }
+
     public function test_complete_answers_create_a_submitted_response(): void
     {
         $alumni = $this->createAlumni(true);
@@ -136,6 +206,8 @@ class QuestionnaireSubmissionTest extends TestCase
     /** @return array{user: User, profile: Alumni, prodi: ProgramStudi, period: ?PeriodeTracer, questions: array<int, Pertanyaan>} */
     private function createAlumni(bool $withActivePeriod = false): array
     {
+        $this->travelTo('2025-06-15');
+
         $role = Role::create(['nama_role' => 'Alumni']);
         $prodi = ProgramStudi::create([
             'kode_prodi' => 'TEST',
