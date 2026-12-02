@@ -11,6 +11,7 @@ import {
 } from "../../types";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
+import { formatDateWita } from "../../utils";
 
 interface ProdiOption {
   id: number;
@@ -86,9 +87,7 @@ export function Modal({
   const [tanggalMulai, setTanggalMulai] = useState(periode?.tanggal_mulai || "");
   const [tanggalSelesai, setTanggalSelesai] = useState(periode?.tanggal_selesai || "");
   const [periodeStatus, setPeriodeStatus] = useState(periode?.status || "Draft");
-  const [instrumenSnapshotId, setInstrumenSnapshotId] = useState(
-    periode?.instrumen_snapshot_id ? String(periode.instrumen_snapshot_id) : "1",
-  );
+  const [questionnaireFile, setQuestionnaireFile] = useState<File | null>(null);
   const [questionText, setQuestionText] = useState(pertanyaan?.teks_pertanyaan || "");
   const [questionType, setQuestionType] = useState(pertanyaan?.tipe_jawaban || "pilihan_ganda");
   const [questionRequired, setQuestionRequired] = useState(pertanyaan?.is_wajib ?? true);
@@ -107,7 +106,7 @@ export function Modal({
   // User state
   const [username, setUsername] = useState(userItem?.username || "");
   const [userRoleId, setUserRoleId] = useState(
-    userItem?.role_id ? String(userItem.role_id) : "2",
+    userItem?.role_id ? String(userItem.role_id) : role === "faculty" ? "3" : "2",
   );
   const [userIsActive, setUserIsActive] = useState(
     userItem ? Boolean(userItem.is_active) : true,
@@ -144,9 +143,7 @@ export function Modal({
       setTanggalMulai(periode?.tanggal_mulai || "");
       setTanggalSelesai(periode?.tanggal_selesai || "");
       setPeriodeStatus(periode?.status || "Draft");
-      setInstrumenSnapshotId(
-        periode?.instrumen_snapshot_id ? String(periode.instrumen_snapshot_id) : "1",
-      );
+      setQuestionnaireFile(null);
       setProdiId(periode?.prodi_id ? String(periode.prodi_id) : "");
     }
 
@@ -165,13 +162,6 @@ export function Modal({
         setDirUnit(pegawai?.unit_kerja || "");
         setDirStatus(pegawai?.status_pegawai || "Aktif");
       }
-    }
-
-    if (type === "user") {
-      setUsername(userItem?.username || "");
-      setUserRoleId(userItem?.role_id ? String(userItem.role_id) : "2");
-      setUserIsActive(userItem ? Boolean(userItem.is_active) : true);
-      setUserPassword("");
     }
 
     if (type === "question") {
@@ -205,13 +195,68 @@ export function Modal({
             : type === "questionnaire"
               ? periode?.prodi_id
               : dosen?.prodi_id;
-        if (!currentProdiId && json.data.length > 0) {
+        if (!currentProdiId && json.data.length > 0 && !(type === "alumni" && role === "program")) {
           setProdiId(String(json.data[0].id));
         }
       }
     })
     .catch(() => { });
-  }, [type, alumni, periode, dosen, pegawai, prodi, userItem, pertanyaan, directoryType]);
+    if (type === "alumni" && role === "program") {
+      fetch("/api/user", {
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      })
+        .then((response) => response.json())
+        .then((json) => {
+          if (json.prodi_id) setProdiId(String(json.prodi_id));
+        })
+        .catch(() => { });
+    }
+  }, [type, alumni, periode, dosen, pegawai, prodi, userItem, pertanyaan, directoryType, role]);
+
+  useEffect(() => {
+    if (type !== "user") return;
+
+    setUsername(userItem?.username || "");
+    setUserRoleId(
+        userItem?.role_id ? String(userItem.role_id) : role === "faculty" ? "3" : "2",
+    );
+    setUserIsActive(userItem ? Boolean(userItem.is_active) : true);
+    setUserPassword("");
+    setProdiId(userItem?.prodi_id ? String(userItem.prodi_id) : "");
+  }, [type, userItem, role]);
+
+  useEffect(() => {
+    if (type !== "user" || userRoleId !== "3") return;
+
+    const token = localStorage.getItem("token");
+    fetch("/api/program-studi", {
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+    })
+        .then(async (response) => {
+          const json = await response.json();
+          if (!response.ok || !Array.isArray(json.data)) {
+            throw new Error(json.message || "Gagal memuat program studi.");
+          }
+
+          setProdiList(json.data);
+          if (!userItem?.prodi_id && json.data.length > 0) {
+            setProdiId(String(json.data[0].id));
+          }
+        })
+        .catch((loadError: unknown) => {
+          setFormError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Gagal memuat program studi.",
+          );
+        });
+  }, [type, userRoleId, userItem?.prodi_id]);
 
 if (isOpen !== undefined && !isOpen) {
   return null;
@@ -316,23 +361,58 @@ const submit = async (e: FormEvent) => {
 
   // ── CRUD Periode / Kuesioner ───────────────────────────────────
   if (type === "questionnaire") {
+    if (periode?.status === "Ditutup" && periodeStatus !== "Ditutup") {
+      setFormError("Periode yang sudah ditutup tidak dapat diubah statusnya lagi.");
+      return;
+    }
+
+    if (periodeStatus === "Ditutup" && periode?.status !== "Ditutup") {
+      const startDate = formatDateWita(tanggalMulai);
+      const endDate = formatDateWita(tanggalSelesai);
+      const confirmed = window.confirm(
+        `Tutup periode "${namaPeriode}" dari ${startDate} sampai ${endDate}?\n\nPeriode yang ditutup tidak dapat diaktifkan kembali.`,
+      );
+      if (!confirmed) return;
+    }
+
     setSubmitting(true);
     setFormError("");
     try {
       const isUpdate = Boolean(isEdit && periode);
       const url = isUpdate ? `/api/periode/${periode!.id}` : "/api/periode";
+      const periodData = {
+        prodi_id: Number(prodiId),
+        nama_periode: namaPeriode,
+        tahun_periode: Number(tahunPeriode),
+        tanggal_mulai: tanggalMulai,
+        tanggal_selesai: tanggalSelesai,
+        status: periodeStatus,
+      };
+      let body: FormData | string;
+      let headers: HeadersInit;
+
+      if (isUpdate) {
+        body = JSON.stringify(periodData);
+        headers = jsonHeaders;
+      } else {
+        const formData = new FormData();
+        Object.entries(periodData).forEach(([key, value]) => {
+          formData.append(key, String(value));
+        });
+        if (questionnaireFile) {
+          formData.append("file_excel", questionnaireFile);
+        }
+        body = formData;
+        headers = {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        };
+      }
+
       const res = await fetch(url, {
         method: isUpdate ? "PUT" : "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          prodi_id: Number(prodiId),
-          instrumen_snapshot_id: Number(instrumenSnapshotId) || 1,
-          nama_periode: namaPeriode,
-          tahun_periode: Number(tahunPeriode),
-          tanggal_mulai: tanggalMulai,
-          tanggal_selesai: tanggalSelesai,
-          status: periodeStatus,
-        }),
+        headers,
+        body,
       });
       const json = await res.json();
       if (!res.ok) {
@@ -341,6 +421,7 @@ const submit = async (e: FormEvent) => {
       }
       onSuccess?.();
       notify?.(json.message || `${title} berhasil disimpan`);
+      setQuestionnaireFile(null);
       handleClose();
     } catch {
       setFormError("Gagal terhubung ke server");
@@ -422,6 +503,9 @@ const submit = async (e: FormEvent) => {
         role_id: Number(userRoleId),
         is_active: userIsActive,
       };
+      if (userRoleId === "3") {
+        payload.prodi_id = Number(prodiId);
+      }
       if (userPassword.trim()) {
         payload.password = userPassword;
       }
@@ -614,14 +698,11 @@ return (
               >
                 {role === "super" && (
                   <>
-                    <option value="1">Superadmin</option>
                     <option value="2">Admin Fakultas</option>
                     <option value="3">Admin Prodi</option>
-                    <option value="4">Alumni</option>
                   </>
                 )}
                 {role === "faculty" && <option value="3">Admin Prodi</option>}
-                {role === "program" && <option value="4">Alumni</option>}
               </select>
             </label>
             <label>
@@ -635,6 +716,26 @@ return (
               </select>
             </label>
           </div>
+          {userRoleId === "3" && (
+            <label>
+              Program studi Admin Prodi
+              <select
+                required
+                value={prodiId}
+                onChange={(event) => setProdiId(event.target.value)}
+              >
+                {prodiList.length === 0 ? (
+                  <option value="">Memuat program studi...</option>
+                ) : (
+                  prodiList.map((program) => (
+                    <option key={program.id} value={program.id}>
+                      {program.nama_prodi}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          )}
           <label>
             {isEdit ? "Password baru (kosongkan jika tidak diubah)" : "Password"}
             <input
@@ -817,6 +918,7 @@ return (
             <select
               required
               value={prodiId}
+              disabled={role === "program"}
               onChange={(e) => setProdiId(e.target.value)}
             >
               {prodiList.length === 0 ? (
@@ -921,6 +1023,7 @@ return (
               <select
                 value={periodeStatus}
                 onChange={(e) => setPeriodeStatus(e.target.value)}
+                disabled={periode?.status === "Ditutup"}
               >
                 <option value="Draft">Draft</option>
                 <option value="Aktif">Aktif</option>
@@ -968,17 +1071,48 @@ return (
                 )}
               </select>
             </label>
-            <label>
-              ID Instrumen Template
-              <input
-                required
-                type="number"
-                min={1}
-                value={instrumenSnapshotId}
-                onChange={(e) => setInstrumenSnapshotId(e.target.value)}
-              />
-            </label>
+            {!isEdit && (
+              <label>
+                Import soal (opsional)
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(event) =>
+                    setQuestionnaireFile(event.target.files?.[0] || null)
+                  }
+                />
+                <small>Format .xlsx, .xls, atau .csv; maksimal 2 MB.</small>
+              </label>
+            )}
             </div>
+            {!isEdit && (
+              <button
+                type="button"
+                className="template-link"
+                onClick={() => {
+                  const rows = [
+                    ["urutan", "teks_pertanyaan", "tipe_jawaban", "pilihan_jawaban", "wajib_diisi"],
+                    ["1", "Apa pekerjaan Anda saat ini?", "isian_panjang", "", "Ya"],
+                    ["2", "Status pekerjaan", "pilihan_ganda", "Bekerja;Belum bekerja", "Ya"],
+                  ];
+                  const csv = rows
+                    .map((row) =>
+                      row.map((value) => `"${value.replace(/"/g, '""')}"`).join(","),
+                    )
+                    .join("\r\n");
+                  const url = URL.createObjectURL(
+                    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+                  );
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = "template-soal-kuesioner.csv";
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Unduh template soal CSV
+              </button>
+            )}
           </>
         )}
         </div>

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Admin\DosenController;
 use App\Http\Controllers\Api\Admin\ExportReportController;
 use App\Http\Controllers\Api\Admin\KuesionerController;
 use App\Http\Controllers\Api\Admin\PegawaiController;
+use App\Http\Controllers\Api\Admin\PeriodeResponsController;
 use App\Http\Controllers\Api\Admin\PeriodeTracerController;
 use App\Http\Controllers\Api\Admin\PermohonanRevisiController;
 use App\Http\Controllers\Api\Admin\ProgramStudiController;
@@ -53,8 +54,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // B. KHUSUS SUPERADMIN (Hak Akses Tertinggi)
     // ==========================================
     Route::middleware('role:Superadmin')->group(function () {
-        Route::apiResource('users', UserController::class);
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+    });
+
+    Route::middleware('role:Superadmin,Admin Fakultas')->group(function () {
+        Route::apiResource('users', UserController::class);
     });
 
     // ==========================================
@@ -83,6 +87,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/pertanyaan/{pertanyaan_id}', [KuesionerController::class, 'update']);
         Route::delete('/pertanyaan/{pertanyaan_id}', [KuesionerController::class, 'destroy']);
         Route::post('/kuesioner/{instrumen_id}/import-soal', [KuesionerController::class, 'importSoalExcel']);
+        Route::get('/periode/{periode_id}/respons', [PeriodeResponsController::class, 'index']);
         Route::apiResource('periode', PeriodeTracerController::class);
         Route::post('/periode/{periode_id}/ubah-status', [PeriodeTracerController::class, 'ubahStatus']);
 

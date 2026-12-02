@@ -81,6 +81,7 @@ class AlumniManagementController extends Controller
                     'email' => $validated['email'],
                     'password' => Hash::make($initialPassword),
                     'role_id' => $roleAlumni->id,
+                    'prodi_id' => $validated['prodi_id'],
                     'is_active' => true,
                 ]);
 
@@ -188,6 +189,12 @@ class AlumniManagementController extends Controller
         }
 
         $alumni->update($data);
+
+        if (array_key_exists('prodi_id', $data)) {
+            User::query()
+                ->whereKey($alumni->user_id)
+                ->update(['prodi_id' => $alumni->prodi_id]);
+        }
 
         AuditLog::catat('Mengubah data alumni', 'alumni', $alumni->id);
 

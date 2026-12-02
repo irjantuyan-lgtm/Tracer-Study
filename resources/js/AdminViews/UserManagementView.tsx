@@ -22,10 +22,8 @@ export function UserManagementView({
 
   const availableRoles =
     role === "super"
-      ? "Superadmin, Admin Fakultas, Admin Prodi, dan Alumni"
-      : role === "faculty"
-        ? "Admin Prodi"
-        : "Alumni";
+      ? "Admin Fakultas dan Admin Prodi. Akun alumni dibuat melalui menu Alumni."
+      : "Admin Prodi saja";
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -62,10 +60,9 @@ export function UserManagementView({
     return users.filter((u) => {
       const roleName = u.role?.nama_role || "";
       const roleAllowed =
-        role === "super" ||
-        (role === "faculty" && roleName === "Admin Prodi") ||
-        (role === "program" && roleName === "Alumni");
-      const haystack = `${u.username} ${roleName}`.toLowerCase();
+        (role === "super" && ["Admin Fakultas", "Admin Prodi"].includes(roleName)) ||
+        (role === "faculty" && roleName === "Admin Prodi");
+      const haystack = `${u.username} ${roleName} ${u.program_studi?.nama_prodi || ""}`.toLowerCase();
       return roleAllowed && haystack.includes(q);
     });
   }, [users, role, search]);
@@ -98,7 +95,7 @@ export function UserManagementView({
       <PageIntro
         eyebrow="KONTROL AKSES"
         title="Manajemen User"
-        description={`Anda dapat membuat dan mengelola akun ${availableRoles}.`}
+        description={`Anda dapat membuat akun ${availableRoles}.`}
         action={
           <Button icon="plus" onClick={openModal}>
             Buat Akun
@@ -126,21 +123,22 @@ export function UserManagementView({
                 <th>No</th>
                 <th>Username / Email</th>
                 <th>Role</th>
+                <th>Program Studi</th>
                 <th>Status</th>
-                <th>Aksi</th>
+                {role === "super" && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={role === "super" ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
                     Memuat daftar user...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={role === "super" ? 6 : 5}
                     style={{ textAlign: "center", padding: "24px", color: "#dc2626" }}
                   >
                     {error}
@@ -148,7 +146,7 @@ export function UserManagementView({
                 </tr>
               ) : allowed.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={role === "super" ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
                     Belum ada data user.
                   </td>
                 </tr>
@@ -162,17 +160,20 @@ export function UserManagementView({
                     <td>
                       <b className="badge info">{u.role?.nama_role || `Role #${u.role_id}`}</b>
                     </td>
+                    <td>{u.program_studi?.nama_prodi || "-"}</td>
                     <td>
                       <b className={`badge ${u.is_active ? "success" : "danger"}`}>
                         {u.is_active ? "Aktif" : "Nonaktif"}
                       </b>
                     </td>
-                    <td>
-                      <TableActions
-                        onEdit={() => openEdit(u)}
-                        onDelete={() => handleDelete(u)}
-                      />
-                    </td>
+                    {role === "super" && (
+                      <td>
+                        <TableActions
+                          onEdit={() => openEdit(u)}
+                          onDelete={() => handleDelete(u)}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

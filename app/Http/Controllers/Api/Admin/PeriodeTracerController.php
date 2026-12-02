@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Imports\PertanyaanImport;
 use App\Models\AuditLog;
 use App\Models\InstrumenTemplate;
 use App\Models\PeriodeTracer;
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PeriodeTracerController extends Controller
 {
@@ -32,12 +35,13 @@ class PeriodeTracerController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'prodi_id' => 'required|exists:program_studi,id', // Tambahan Validasi Wajib
-            'instrumen_snapshot_id' => 'required|exists:instrumen_template,id', // Tambahan Validasi Wajib
+            'instrumen_snapshot_id' => 'nullable|integer|exists:instrumen_template,id',
             'nama_periode' => 'required|string|max:150',
             'tahun_periode' => 'required|integer',
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'status' => 'required|in:Draft,Aktif,Ditutup,Diarsipkan', // Disesuaikan dengan Enum Database
+            'file_excel' => 'nullable|file|mimes:xlsx,xls,csv|max:2048',
         ]);
 
         if ($validator->fails()) {
@@ -50,6 +54,7 @@ class PeriodeTracerController extends Controller
         }
 
         if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
+            && $request->filled('instrumen_snapshot_id')
             && InstrumenTemplate::whereKey($request->instrumen_snapshot_id)
                 ->whereNotNull('prodi_id')
                 ->where('prodi_id', '!=', $user->prodi_id)
@@ -58,7 +63,10 @@ class PeriodeTracerController extends Controller
         }
 
         $validated = $validator->validated();
-        if (! $this->instrumentMatchesProgram(
+        $uploadedQuestionsFile = $validated['file_excel'] ?? null;
+        unset($validated['file_excel']);
+
+        if (isset($validated['instrumen_snapshot_id']) && ! $this->instrumentMatchesProgram(
             (int) $validated['instrumen_snapshot_id'],
             (int) $validated['prodi_id'],
         )) {
@@ -67,17 +75,42 @@ class PeriodeTracerController extends Controller
             ], 422);
         }
 
-        $periode = DB::transaction(function () use ($validated): PeriodeTracer {
+        $periode = DB::transaction(function () use ($validated, $uploadedQuestionsFile): PeriodeTracer {
+            $instrument = isset($validated['instrumen_snapshot_id'])
+                ? InstrumenTemplate::findOrFail($validated['instrumen_snapshot_id'])
+                : InstrumenTemplate::create([
+                    'nama_template' => $validated['nama_periode'],
+                    'tipe_pemilik' => 'Snapshot',
+                    'prodi_id' => $validated['prodi_id'],
+                ]);
+
+            if ($uploadedQuestionsFile) {
+                $questionCountBeforeImport = $instrument->pertanyaan()->count();
+                Excel::import(new PertanyaanImport($instrument->id), $uploadedQuestionsFile);
+
+                if ($instrument->pertanyaan()->count() === $questionCountBeforeImport) {
+                    throw ValidationException::withMessages([
+                        'file_excel' => 'File tidak berisi pertanyaan yang dapat diimpor.',
+                    ]);
+                }
+            }
+
             if ($validated['status'] === 'Aktif') {
                 $this->closeActivePeriodsForProgram((int) $validated['prodi_id']);
             }
+
+            $validated['instrumen_snapshot_id'] = $instrument->id;
 
             return PeriodeTracer::create($validated);
         });
 
         AuditLog::catat('Membuat periode tracer', 'periode_tracer', $periode->id);
 
-        return response()->json(['status' => 'success', 'message' => 'Periode berhasil dibuat', 'data' => $periode], 201);
+        $message = $uploadedQuestionsFile
+            ? 'Periode dan pertanyaan berhasil dibuat.'
+            : 'Periode berhasil dibuat.';
+
+        return response()->json(['status' => 'success', 'message' => $message, 'data' => $periode], 201);
     }
 
     public function show($id)
@@ -117,6 +150,12 @@ class PeriodeTracerController extends Controller
         $periode = $query->find($periode_id);
         if (! $periode) {
             return response()->json(['message' => 'Periode tidak ditemukan'], 404);
+        }
+
+        if ($periode->status === 'Ditutup' && $request->status !== 'Ditutup') {
+            return response()->json([
+                'message' => 'Periode yang sudah ditutup tidak dapat diubah statusnya lagi.',
+            ], 409);
         }
 
         DB::transaction(function () use ($periode, $request, $periode_id): void {
@@ -167,6 +206,16 @@ class PeriodeTracerController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
+        $validated = $validator->validated();
+
+        if ($periode->status === 'Ditutup'
+            && isset($validated['status'])
+            && $validated['status'] !== 'Ditutup') {
+            return response()->json([
+                'message' => 'Periode yang sudah ditutup tidak dapat diubah statusnya lagi.',
+            ], 409);
+        }
+
         if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
             && isset($request->prodi_id)
             && (int) $request->prodi_id !== (int) $user->prodi_id) {
@@ -182,7 +231,6 @@ class PeriodeTracerController extends Controller
             return response()->json(['message' => 'Instrumen kuesioner bukan milik program studi Anda'], 403);
         }
 
-        $validated = $validator->validated();
         $targetProgramId = (int) ($validated['prodi_id'] ?? $periode->prodi_id);
         $targetInstrumentId = (int) ($validated['instrumen_snapshot_id'] ?? $periode->instrumen_snapshot_id);
 

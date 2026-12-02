@@ -153,6 +153,10 @@ export interface UserApiItem {
   role_id: number;
   prodi_id?: number | null;
   is_active: boolean | number;
+  program_studi?: {
+    id: number;
+    nama_prodi: string;
+  } | null;
   role?: {
     id: number;
     nama_role: string;

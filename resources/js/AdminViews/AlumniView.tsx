@@ -134,7 +134,7 @@ export function AlumniView({
     () =>
       alumniList.filter((a) => {
         const prodi = a.program_studi?.nama_prodi || "";
-        const matchSearch = `${a.nama_lengkap} ${a.nim}`
+        const matchSearch = `${a.nama_lengkap} ${a.nim} ${a.email_kontak || ""}`
           .toLowerCase()
           .includes(search.toLowerCase());
         const matchProdi = program === "Semua Prodi" || prodi === program;
@@ -201,6 +201,7 @@ export function AlumniView({
                 <th>No</th>
                 <th>Nama Alumni</th>
                 <th>NIM</th>
+                <th>Email</th>
                 <th>Program Studi</th>
                 <th>Tahun Lulus</th>
                 <th>Status</th>
@@ -210,14 +211,14 @@ export function AlumniView({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={canEdit ? 7 : 6} style={{ textAlign: "center" }}>
+                  <td colSpan={canEdit ? 8 : 7} style={{ textAlign: "center" }}>
                     Memuat data alumni...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={canEdit ? 7 : 6}
+                    colSpan={canEdit ? 8 : 7}
                     style={{ textAlign: "center", color: "#dc2626" }}
                   >
                     {error}
@@ -225,7 +226,7 @@ export function AlumniView({
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit ? 7 : 6} style={{ textAlign: "center" }}>
+                  <td colSpan={canEdit ? 8 : 7} style={{ textAlign: "center" }}>
                     Belum ada data alumni.
                   </td>
                 </tr>
@@ -270,6 +271,7 @@ export function AlumniView({
                         </div>
                       </td>
                       <td>{a.nim}</td>
+                      <td>{a.email_kontak || "-"}</td>
                       <td>{a.program_studi?.nama_prodi || "-"}</td>
                       <td>{a.tahun_lulus}</td>
                       <td>

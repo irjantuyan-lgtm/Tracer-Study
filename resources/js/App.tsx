@@ -292,14 +292,6 @@ export default function App() {
                   onSuccess: () => setQuestionnaireRefreshKey((k) => k + 1),
                 })
               }
-              openImport={(instrumenId) =>
-                setModal({
-                  title: "Import Soal Kuesioner Excel",
-                  type: "import",
-                  instrumenId,
-                  onSuccess: () => setQuestionnaireRefreshKey((k) => k + 1),
-                })
-              }
               openEdit={(item) =>
                 setModal({
                   title: `Edit ${item.nama_periode}`,

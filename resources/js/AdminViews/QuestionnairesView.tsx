@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { PeriodeApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
+import { formatDateWita } from "../utils";
 
 export function QuestionnairesView({
   openDetail,
   openModal,
-  openImport,
   openEdit,
   notify,
   role,
@@ -13,7 +13,6 @@ export function QuestionnairesView({
 }: {
   openDetail: (period: PeriodeApiItem) => void;
   openModal: () => void;
-  openImport: (instrumenId?: number) => void;
   openEdit: (item: PeriodeApiItem) => void;
   notify: (s: string) => void;
   role: Role;
@@ -64,6 +63,20 @@ export function QuestionnairesView({
   }, [items, statusFilter, search]);
 
   const handleStatusChange = async (q: PeriodeApiItem, newStatus: string) => {
+    if (q.status === "Ditutup" && newStatus !== "Ditutup") {
+      notify("Periode yang sudah ditutup tidak dapat diubah statusnya lagi.");
+      return;
+    }
+
+    if (newStatus === "Ditutup" && q.status !== "Ditutup") {
+      const startDate = formatDateWita(q.tanggal_mulai);
+      const endDate = formatDateWita(q.tanggal_selesai);
+      const confirmed = window.confirm(
+        `Tutup periode "${q.nama_periode}" dari ${startDate} sampai ${endDate}?\n\nPeriode yang ditutup tidak dapat diaktifkan kembali.`,
+      );
+      if (!confirmed) return;
+    }
+
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/periode/${q.id}/ubah-status`, {
@@ -112,8 +125,6 @@ export function QuestionnairesView({
     }
   };
 
-  const defaultInstrumenId = items[0]?.instrumen_snapshot_id || 1;
-
   return (
     <>
       <PageIntro
@@ -128,18 +139,9 @@ export function QuestionnairesView({
           role === "faculty" ? (
             <b className="badge info large">Mode Lihat</b>
           ) : (
-            <div className="action-row">
-              <Button
-                variant="secondary"
-                icon="upload"
-                onClick={() => openImport(defaultInstrumenId)}
-              >
-                Import Soal Excel
-              </Button>
-              <Button icon="plus" onClick={openModal}>
-                Buat Kuesioner
-              </Button>
-            </div>
+            <Button icon="plus" onClick={openModal}>
+              Buat Kuesioner
+            </Button>
           )
         }
       />
@@ -239,6 +241,7 @@ export function QuestionnairesView({
                           <select
                             aria-label={`Status ${q.nama_periode}`}
                             value={q.status}
+                            disabled={q.status === "Ditutup"}
                             onChange={(event) =>
                               handleStatusChange(q, event.target.value)
                             }

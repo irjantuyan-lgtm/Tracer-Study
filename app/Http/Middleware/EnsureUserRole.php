@@ -13,7 +13,7 @@ class EnsureUserRole
         $user = $request->user();
 
         // 1. Pastikan user sudah login dan punya role
-        if (!$user || !$user->role) {
+        if (! $user || ! $user->role) {
             return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Anda belum login.'], 401);
         }
 
@@ -24,19 +24,21 @@ class EnsureUserRole
             return $next($request);
         }
 
-        // 3. Admin Fakultas dibatasi HANYA untuk method GET (View Only) jika mereka mengakses route yang butuh hak akses tinggi
-        if ($nama_role === 'Admin Fakultas' && !in_array($request->method(), ['GET', 'OPTIONS'])) {
+        $isCreatingUser = $request->isMethod('POST') && $request->routeIs('users.store');
+        if ($nama_role === 'Admin Fakultas'
+            && ! in_array($request->method(), ['GET', 'OPTIONS'])
+            && ! $isCreatingUser) {
             return response()->json([
-                'status' => 'error', 
-                'message' => 'Akses ditolak. Admin Fakultas hanya memiliki akses Lihat (View-Only).'
+                'status' => 'error',
+                'message' => 'Akses ditolak. Admin Fakultas hanya dapat membuat akun Admin Prodi.',
             ], 403);
         }
 
         // 4. Cek apakah role user ada di dalam daftar role yang diizinkan di route
-        if (!empty($roles) && !in_array($nama_role, $roles)) {
+        if (! empty($roles) && ! in_array($nama_role, $roles)) {
             return response()->json([
-                'status' => 'error', 
-                'message' => 'Akses ditolak. Role Anda tidak memiliki izin untuk fitur ini.'
+                'status' => 'error',
+                'message' => 'Akses ditolak. Role Anda tidak memiliki izin untuk fitur ini.',
             ], 403);
         }
 
