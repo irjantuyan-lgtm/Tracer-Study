@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AdminFakultasProgramStudiController;
 use App\Http\Controllers\Api\Admin\AlumniManagementController;
 use App\Http\Controllers\Api\Admin\AuditLogController;
 // Import Auth Controller
@@ -59,6 +60,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:Superadmin,Admin Fakultas')->group(function () {
         Route::apiResource('users', UserController::class);
+    });
+
+    Route::middleware('role:Admin Fakultas')->prefix('admin-fakultas')->name('admin-fakultas.')->group(function () {
+        Route::get('/program-studi', [AdminFakultasProgramStudiController::class, 'index'])
+            ->name('program-studi.index');
+        Route::post('/program-studi', [AdminFakultasProgramStudiController::class, 'store'])
+            ->name('program-studi.store');
+        Route::delete('/program-studi/{programStudi}', [AdminFakultasProgramStudiController::class, 'destroy'])
+            ->name('program-studi.destroy');
     });
 
     // ==========================================

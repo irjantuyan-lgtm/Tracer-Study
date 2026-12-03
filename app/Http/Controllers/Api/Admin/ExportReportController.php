@@ -56,22 +56,18 @@ class ExportReportController extends Controller
         ]);
 
         $user = Auth::user();
-        $isAdminProdi = $user?->role?->nama_role === 'Admin Prodi';
+        $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $selectedProdiId = isset($filters['prodi_id']) ? (int) $filters['prodi_id'] : null;
 
-        if ($isAdminProdi) {
-            if ($selectedProdiId !== null && $selectedProdiId !== (int) $user->prodi_id) {
-                abort(404);
-            }
-
-            $selectedProdiId = (int) $user->prodi_id;
+        if ($selectedProdiId !== null && ! $user->canAccessProgramStudi($selectedProdiId)) {
+            abort(404);
         }
 
         $periode = null;
         if (isset($filters['periode_id'])) {
             $periodeQuery = PeriodeTracer::query()->with('programStudi');
-            if ($isAdminProdi) {
-                $periodeQuery->where('prodi_id', $user->prodi_id);
+            if ($accessibleProgramIds !== null) {
+                $periodeQuery->whereIn('prodi_id', $accessibleProgramIds);
             }
             $periode = $periodeQuery->find((int) $filters['periode_id']);
 
@@ -89,12 +85,19 @@ class ExportReportController extends Controller
         $periodIds = $periode
             ? collect([$periode->id])
             : PeriodeTracer::query()
-                ->when($isAdminProdi, fn ($query) => $query->where('prodi_id', $user->prodi_id))
+                ->when(
+                    $accessibleProgramIds !== null,
+                    fn ($query) => $query->whereIn('prodi_id', $accessibleProgramIds),
+                )
                 ->pluck('id');
 
         $programTotals = DB::table('alumni')
             ->join('program_studi', 'program_studi.id', '=', 'alumni.prodi_id')
             ->when($selectedProdiId !== null, fn ($query) => $query->where('alumni.prodi_id', $selectedProdiId))
+            ->when(
+                $accessibleProgramIds !== null,
+                fn ($query) => $query->whereIn('alumni.prodi_id', $accessibleProgramIds),
+            )
             ->select('alumni.prodi_id', 'program_studi.nama_prodi')
             ->selectRaw('COUNT(alumni.id) as total_alumni')
             ->groupBy('alumni.prodi_id', 'program_studi.nama_prodi')
@@ -106,6 +109,10 @@ class ExportReportController extends Controller
             ->where('respons.status_pengisian', 'Terkirim')
             ->whereIn('respons.periode_id', $periodIds)
             ->when($selectedProdiId !== null, fn ($query) => $query->where('alumni.prodi_id', $selectedProdiId))
+            ->when(
+                $accessibleProgramIds !== null,
+                fn ($query) => $query->whereIn('alumni.prodi_id', $accessibleProgramIds),
+            )
             ->select('alumni.prodi_id')
             ->selectRaw('COUNT(DISTINCT respons.alumni_id) as sudah_mengisi')
             ->groupBy('alumni.prodi_id')

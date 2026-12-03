@@ -60,6 +60,7 @@ class UserManagementAuthorizationTest extends TestCase
     {
         $adminFakultas = $this->createUser('Admin Fakultas', 'faculty@example.test');
         $program = $this->createProgram('IF', 'Informatika');
+        $adminFakultas->programStudiDikelola()->attach($program->id);
         $adminProdiRole = Role::create(['nama_role' => 'Admin Prodi']);
         $adminFakultasRole = Role::where('nama_role', 'Admin Fakultas')->firstOrFail();
 

@@ -3,11 +3,23 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProgramStudi extends Model
 {
     protected $table = 'program_studi';
+
     protected $fillable = ['kode_prodi', 'nama_prodi', 'jenjang'];
+
+    public function adminFakultas(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            User::class,
+            'admin_fakultas_program_studi',
+            'prodi_id',
+            'user_id',
+        );
+    }
 
     public function users()
     {

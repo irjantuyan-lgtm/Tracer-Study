@@ -24,13 +24,17 @@ class EnsureUserRole
             return $next($request);
         }
 
-        $isCreatingUser = $request->isMethod('POST') && $request->routeIs('users.store');
+        $isAllowedFacultyWrite = $request->routeIs(
+            'users.store',
+            'admin-fakultas.program-studi.store',
+            'admin-fakultas.program-studi.destroy',
+        );
         if ($nama_role === 'Admin Fakultas'
             && ! in_array($request->method(), ['GET', 'OPTIONS'])
-            && ! $isCreatingUser) {
+            && ! $isAllowedFacultyWrite) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Akses ditolak. Admin Fakultas hanya dapat membuat akun Admin Prodi.',
+                'message' => 'Akses ditolak. Admin Fakultas hanya dapat mengelola akun Admin Prodi dan cakupan program studinya.',
             ], 403);
         }
 

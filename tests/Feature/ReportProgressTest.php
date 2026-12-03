@@ -29,6 +29,7 @@ class ReportProgressTest extends TestCase
         $alumniRole = Role::create(['nama_role' => 'Alumni']);
         $program = $this->createProgram('IF', 'Informatika');
         $otherProgram = $this->createProgram('SI', 'Sistem Informasi');
+        $admin->programStudiDikelola()->attach($program->id);
         $period = $this->createPeriod($program, 'Periode Informatika');
         $otherPeriod = $this->createPeriod($otherProgram, 'Periode Sistem Informasi');
 

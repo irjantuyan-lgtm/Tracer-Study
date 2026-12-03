@@ -8,6 +8,8 @@ use App\Models\AuditLog;
 use App\Models\InstrumenTemplate;
 use App\Models\PeriodeTracer;
 use App\Models\ProgramStudi;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,9 +24,7 @@ class PeriodeTracerController extends Controller
         $query = PeriodeTracer::with(['programStudi', 'instrumenSnapshot']);
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
-        }
+        $this->applyProgramAccessScope($query, $user);
 
         $periode = $query->get();
 
@@ -49,17 +49,8 @@ class PeriodeTracerController extends Controller
         }
 
         $user = Auth::user();
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi' && (int) $request->prodi_id !== (int) $user->prodi_id) {
-            return response()->json(['message' => 'Anda hanya boleh mengelola periode pada program studi Anda sendiri'], 403);
-        }
-
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && $request->filled('instrumen_snapshot_id')
-            && InstrumenTemplate::whereKey($request->instrumen_snapshot_id)
-                ->whereNotNull('prodi_id')
-                ->where('prodi_id', '!=', $user->prodi_id)
-                ->exists()) {
-            return response()->json(['message' => 'Instrumen kuesioner bukan milik program studi Anda'], 403);
+        if ($user && ! $user->canAccessProgramStudi((int) $request->prodi_id)) {
+            return response()->json(['message' => 'Anda hanya boleh mengelola periode pada program studi dalam cakupan Anda.'], 403);
         }
 
         $validated = $validator->validated();
@@ -118,9 +109,7 @@ class PeriodeTracerController extends Controller
         $query = PeriodeTracer::with('instrumenSnapshot');
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
-        }
+        $this->applyProgramAccessScope($query, $user);
 
         $periode = $query->find($id);
         if (! $periode) {
@@ -143,9 +132,7 @@ class PeriodeTracerController extends Controller
         $query = PeriodeTracer::query();
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
-        }
+        $this->applyProgramAccessScope($query, $user);
 
         $periode = $query->find($periode_id);
         if (! $periode) {
@@ -183,9 +170,7 @@ class PeriodeTracerController extends Controller
         $query = PeriodeTracer::query();
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
-        }
+        $this->applyProgramAccessScope($query, $user);
 
         $periode = $query->find($id);
         if (! $periode) {
@@ -216,23 +201,12 @@ class PeriodeTracerController extends Controller
             ], 409);
         }
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && isset($request->prodi_id)
-            && (int) $request->prodi_id !== (int) $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak dapat memindahkan periode ke program studi lain'], 403);
-        }
-
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && isset($request->instrumen_snapshot_id)
-            && InstrumenTemplate::whereKey($request->instrumen_snapshot_id)
-                ->whereNotNull('prodi_id')
-                ->where('prodi_id', '!=', $user->prodi_id)
-                ->exists()) {
-            return response()->json(['message' => 'Instrumen kuesioner bukan milik program studi Anda'], 403);
-        }
-
         $targetProgramId = (int) ($validated['prodi_id'] ?? $periode->prodi_id);
         $targetInstrumentId = (int) ($validated['instrumen_snapshot_id'] ?? $periode->instrumen_snapshot_id);
+
+        if (! $user->canAccessProgramStudi($targetProgramId)) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan periode ke program studi di luar cakupan Anda.'], 403);
+        }
 
         if (! $this->instrumentMatchesProgram($targetInstrumentId, $targetProgramId)) {
             return response()->json([
@@ -265,9 +239,7 @@ class PeriodeTracerController extends Controller
         $query = PeriodeTracer::query();
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
-        }
+        $this->applyProgramAccessScope($query, $user);
 
         $periode = $query->find($id);
         if (! $periode) {
@@ -299,6 +271,14 @@ class PeriodeTracerController extends Controller
 
         return $instrument !== null
             && ($instrument->prodi_id === null || (int) $instrument->prodi_id === $programId);
+    }
+
+    private function applyProgramAccessScope(Builder $query, User $user): void
+    {
+        $accessibleProgramIds = $user->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $query->whereIn('prodi_id', $accessibleProgramIds);
+        }
     }
 
     private function closeActivePeriodsForProgram(int $programId, ?int $exceptPeriodId = null): void

@@ -15,8 +15,9 @@ class PeriodeResponsController extends Controller
         $user = Auth::user();
         $periodeQuery = PeriodeTracer::query()->whereKey($periode_id);
 
-        if ($user?->role?->nama_role === 'Admin Prodi') {
-            $periodeQuery->where('prodi_id', $user->prodi_id);
+        $accessibleProgramIds = $user?->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $periodeQuery->whereIn('prodi_id', $accessibleProgramIds);
         }
 
         $periode = $periodeQuery->first();

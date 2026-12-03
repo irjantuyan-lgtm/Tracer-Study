@@ -49,6 +49,15 @@ class UserController extends Controller
             ], 422);
         }
 
+        $authUser = Auth::user();
+        if ($role->nama_role === 'Admin Prodi'
+            && $authUser?->role?->nama_role === 'Admin Fakultas'
+            && ! $authUser->canAccessProgramStudi((int) $data['prodi_id'])) {
+            return response()->json([
+                'message' => 'Anda hanya dapat membuat Admin Prodi untuk program studi dalam cakupan Anda.',
+            ], 403);
+        }
+
         if ($role->nama_role !== 'Admin Prodi') {
             $data['prodi_id'] = null;
         }
@@ -169,11 +178,18 @@ class UserController extends Controller
 
     private function manageableUsersQuery(): Builder
     {
-        return User::query()
+        $query = User::query()
             ->with(['role', 'programStudi'])
             ->whereHas('role', fn (Builder $query) => $query->whereIn(
                 'nama_role',
                 $this->manageableRoleNames(),
             ));
+
+        $user = Auth::user();
+        if ($user?->role?->nama_role === 'Admin Fakultas') {
+            $query->whereIn('prodi_id', $user->accessibleProgramStudiIds() ?? []);
+        }
+
+        return $query;
     }
 }

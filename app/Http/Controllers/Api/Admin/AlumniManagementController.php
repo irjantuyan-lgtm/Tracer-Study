@@ -24,8 +24,9 @@ class AlumniManagementController extends Controller
         $query = Alumni::with('programStudi');
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
+        $accessibleProgramIds = $user?->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $query->whereIn('prodi_id', $accessibleProgramIds);
         }
 
         $alumnis = $query->get()->map(function ($a) {
@@ -65,8 +66,8 @@ class AlumniManagementController extends Controller
         }
 
         $authUser = Auth::user();
-        if ($authUser && $authUser->role && $authUser->role->nama_role === 'Admin Prodi' && (int) $request->prodi_id !== (int) $authUser->prodi_id) {
-            return response()->json(['message' => 'Anda hanya boleh menambah alumni pada program studi Anda sendiri'], 403);
+        if ($authUser && ! $authUser->canAccessProgramStudi((int) $request->prodi_id)) {
+            return response()->json(['message' => 'Anda hanya boleh menambah alumni pada program studi dalam cakupan Anda.'], 403);
         }
 
         try {
@@ -125,15 +126,16 @@ class AlumniManagementController extends Controller
 
     public function update(Request $request, $id)
     {
-        // 1. Cari data alumni terlebih dahulu
-        $alumni = Alumni::find($id);
-        if (! $alumni) {
-            return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        $authUser = Auth::user();
+        $alumniQuery = Alumni::query();
+        $accessibleProgramIds = $authUser->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $alumniQuery->whereIn('prodi_id', $accessibleProgramIds);
         }
 
-        $user = Auth::user();
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi' && $alumni->prodi_id != $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak berhak mengubah alumni dari program studi lain'], 403);
+        $alumni = $alumniQuery->find($id);
+        if (! $alumni) {
+            return response()->json(['message' => 'Data tidak ditemukan'], 404);
         }
 
         // 2. Validasi input (perhatikan tambahan id agar tidak bentrok dengan data sendiri)
@@ -152,10 +154,9 @@ class AlumniManagementController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && isset($request->prodi_id)
-            && (int) $request->prodi_id !== (int) $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak dapat memindahkan alumni ke program studi lain'], 403);
+        if (isset($request->prodi_id)
+            && ! $authUser->canAccessProgramStudi((int) $request->prodi_id)) {
+            return response()->json(['message' => 'Anda tidak dapat memindahkan alumni ke program studi di luar cakupan Anda.'], 403);
         }
 
         $data = $validator->validated();
@@ -207,14 +208,16 @@ class AlumniManagementController extends Controller
 
     public function destroy($id)
     {
-        $alumni = Alumni::find($id);
-        if (! $alumni) {
-            return response()->json(['message' => 'Data tidak ditemukan'], 404);
+        $user = Auth::user();
+        $query = Alumni::query();
+        $accessibleProgramIds = $user->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $query->whereIn('prodi_id', $accessibleProgramIds);
         }
 
-        $user = Auth::user();
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi' && $alumni->prodi_id != $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak berhak menghapus alumni dari program studi lain'], 403);
+        $alumni = $query->find($id);
+        if (! $alumni) {
+            return response()->json(['message' => 'Data tidak ditemukan'], 404);
         }
 
         // Simpan ID user sebelum alumni dihapus
@@ -245,8 +248,9 @@ class AlumniManagementController extends Controller
         $query = Alumni::with('user', 'programStudi');
         $user = Auth::user();
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
+        $accessibleProgramIds = $user?->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $query->whereIn('prodi_id', $accessibleProgramIds);
         }
 
         $alumnis = $query->get();
@@ -278,9 +282,11 @@ class AlumniManagementController extends Controller
 
         try {
             $user = Auth::user();
-            $prodiId = $user && $user->role && $user->role->nama_role === 'Admin Prodi'
-                ? (int) $user->prodi_id
-                : null;
+            if ($user?->role?->nama_role === 'Admin Fakultas') {
+                return response()->json(['message' => 'Admin Fakultas tidak memiliki izin untuk mengimpor data alumni.'], 403);
+            }
+
+            $prodiId = $user?->role?->nama_role === 'Admin Prodi' ? (int) $user->prodi_id : null;
             $import = new AlumniImport($prodiId);
             Excel::import($import, $request->file('file_excel'));
 
@@ -310,8 +316,9 @@ class AlumniManagementController extends Controller
         $user = Auth::user();
         $query = Alumni::with(['programStudi', 'user']);
 
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi') {
-            $query->where('prodi_id', $user->prodi_id);
+        $accessibleProgramIds = $user?->accessibleProgramStudiIds();
+        if ($accessibleProgramIds !== null) {
+            $query->whereIn('prodi_id', $accessibleProgramIds);
         }
 
         $alumni = $query->find($id);

@@ -14,10 +14,13 @@ class DashboardController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $isAdminProdi = $user?->role?->nama_role === 'Admin Prodi';
+        $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $activePeriods = PeriodeTracer::query()
             ->currentlyOpen()
-            ->when($isAdminProdi, fn ($query) => $query->where('prodi_id', $user->prodi_id))
+            ->when(
+                $accessibleProgramIds !== null,
+                fn ($query) => $query->whereIn('prodi_id', $accessibleProgramIds),
+            )
             ->orderByDesc('tanggal_mulai')
             ->orderByDesc('id')
             ->get()
@@ -27,7 +30,10 @@ class DashboardController extends Controller
         $programIds = $activePeriods->pluck('prodi_id');
 
         $registeredAlumni = Alumni::query()
-            ->when($isAdminProdi, fn ($query) => $query->where('prodi_id', $user->prodi_id))
+            ->when(
+                $accessibleProgramIds !== null,
+                fn ($query) => $query->whereIn('prodi_id', $accessibleProgramIds),
+            )
             ->count();
         $periodParticipants = $programIds->isEmpty()
             ? 0
@@ -49,7 +55,7 @@ class DashboardController extends Controller
             ->where('waktu_aktivitas', '>=', now()->subDay())
             ->latest('waktu_aktivitas');
 
-        if ($isAdminProdi) {
+        if ($user?->role?->nama_role !== 'Superadmin') {
             $activityQuery->where('user_id', $user->id);
         }
 

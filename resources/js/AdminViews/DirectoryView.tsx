@@ -27,6 +27,10 @@ export function DirectoryView({
   const [dosenList, setDosenList] = useState<DosenApiItem[]>([]);
   const [pegawaiList, setPegawaiList] = useState<PegawaiApiItem[]>([]);
   const [prodiList, setProdiList] = useState<ProdiApiItem[]>([]);
+  const [availableProdiList, setAvailableProdiList] = useState<ProdiApiItem[]>([]);
+  const [selectedProdiIds, setSelectedProdiIds] = useState<number[]>([]);
+  const [showProgramPicker, setShowProgramPicker] = useState(false);
+  const [savingProgramScope, setSavingProgramScope] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -54,7 +58,9 @@ export function DirectoryView({
     },
   }[type];
 
-  const readOnly = role === "faculty";
+  const readOnly = role === "faculty" || (type === "programs" && role === "program");
+  const canManageProgramScope = role === "faculty" && type === "programs";
+  const hasActions = !readOnly || canManageProgramScope;
 
   const fetchData = async () => {
     setLoading(true);
@@ -62,7 +68,13 @@ export function DirectoryView({
     try {
       const token = getAuthToken();
       const endpoint =
-        type === "lecturers" ? "/api/dosen" : type === "employees" ? "/api/pegawai" : "/api/program-studi";
+        type === "lecturers"
+          ? "/api/dosen"
+          : type === "employees"
+            ? "/api/pegawai"
+            : canManageProgramScope
+              ? "/api/admin-fakultas/program-studi"
+              : "/api/program-studi";
       const res = await fetch(endpoint, {
         headers: {
           Accept: "application/json",
@@ -74,7 +86,10 @@ export function DirectoryView({
         setError(json.message || `Gagal memuat ${meta.title.toLowerCase()}`);
         return;
       }
-      if (Array.isArray(json.data)) {
+      if (canManageProgramScope && json.data && !Array.isArray(json.data)) {
+        setProdiList(Array.isArray(json.data.assigned) ? json.data.assigned : []);
+        setAvailableProdiList(Array.isArray(json.data.available) ? json.data.available : []);
+      } else if (Array.isArray(json.data)) {
         if (type === "lecturers") setDosenList(json.data);
         else if (type === "employees") setPegawaiList(json.data);
         else setProdiList(json.data);
@@ -88,7 +103,7 @@ export function DirectoryView({
 
   useEffect(() => {
     fetchData();
-  }, [type, refreshKey]);
+  }, [type, role, refreshKey]);
 
   const filteredDosen = useMemo(() => {
     const q = search.toLowerCase();
@@ -141,6 +156,68 @@ export function DirectoryView({
       fetchData();
     } catch {
       notify("Gagal terhubung ke server");
+    }
+  };
+
+  const handleSaveProgramScope = async () => {
+    if (selectedProdiIds.length === 0) {
+      notify("Pilih minimal satu program studi.");
+      return;
+    }
+
+    setSavingProgramScope(true);
+    try {
+      const token = getAuthToken();
+      const response = await fetch("/api/admin-fakultas/program-studi", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ prodi_ids: selectedProdiIds }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        notify(json.message || "Gagal menambahkan program studi.");
+        return;
+      }
+
+      setSelectedProdiIds([]);
+      setShowProgramPicker(false);
+      notify(json.message || "Program studi berhasil ditambahkan.");
+      await fetchData();
+    } catch {
+      notify("Gagal terhubung ke server.");
+    } finally {
+      setSavingProgramScope(false);
+    }
+  };
+
+  const handleRemoveProgramScope = async (program: ProdiApiItem) => {
+    if (!window.confirm(`Keluarkan ${program.nama_prodi} dari cakupan Anda? Data prodi tidak dihapus.`)) {
+      return;
+    }
+
+    try {
+      const token = getAuthToken();
+      const response = await fetch(`/api/admin-fakultas/program-studi/${program.id}`, {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        notify(json.message || "Gagal mengeluarkan program studi.");
+        return;
+      }
+
+      notify(json.message || "Program studi dikeluarkan dari cakupan.");
+      await fetchData();
+    } catch {
+      notify("Gagal terhubung ke server.");
     }
   };
 
@@ -201,12 +278,18 @@ export function DirectoryView({
         eyebrow={meta.eyebrow}
         title={meta.title}
         description={
-          readOnly
+          canManageProgramScope
+            ? "Daftar hanya menampilkan prodi dalam cakupan Anda. Tambahkan prodi dari daftar master yang dibuat Superadmin."
+            : readOnly
             ? `${meta.description} Anda memiliki akses lihat saja.`
             : meta.description
         }
         action={
-          readOnly ? (
+          canManageProgramScope ? (
+            <Button icon="plus" onClick={() => setShowProgramPicker((open) => !open)}>
+              Tambah Prodi
+            </Button>
+          ) : readOnly ? (
             <b className="badge info large">Mode Lihat</b>
           ) : (
             <Button icon="plus" onClick={openModal}>
@@ -215,6 +298,48 @@ export function DirectoryView({
           )
         }
       />
+      {canManageProgramScope && showProgramPicker && (
+        <section className="panel" style={{ marginBottom: "20px", padding: "20px" }}>
+          <h3 style={{ marginTop: 0 }}>Pilih prodi dari daftar master</h3>
+          {availableProdiList.length === 0 ? (
+            <p className="muted">Tidak ada prodi lain yang tersedia untuk ditambahkan.</p>
+          ) : (
+            <div style={{ display: "grid", gap: "10px", maxHeight: "280px", overflowY: "auto" }}>
+              {availableProdiList.map((program) => (
+                <label key={program.id} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedProdiIds.includes(program.id)}
+                    onChange={(event) => {
+                      setSelectedProdiIds((current) =>
+                        event.target.checked
+                          ? [...current, program.id]
+                          : current.filter((id) => id !== program.id),
+                      );
+                    }}
+                  />
+                  <span>
+                    <strong>{program.nama_prodi}</strong>
+                    <span className="muted"> · {program.kode_prodi} · {program.jenjang}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          <div className="action-row" style={{ justifyContent: "flex-end", marginTop: "16px" }}>
+            <Button variant="secondary" onClick={() => setShowProgramPicker(false)}>
+              Batal
+            </Button>
+            <Button
+              icon="check"
+              disabled={savingProgramScope || selectedProdiIds.length === 0}
+              onClick={handleSaveProgramScope}
+            >
+              {savingProgramScope ? "Menyimpan..." : `Tambahkan (${selectedProdiIds.length})`}
+            </Button>
+          </div>
+        </section>
+      )}
       <section className="panel table-panel">
         <Toolbar search={search} setSearch={setSearch}>
           <Button variant="secondary" icon="download" onClick={handleExportCsv}>
@@ -230,20 +355,20 @@ export function DirectoryView({
                 <th>{meta.id}</th>
                 <th>{meta.unit}</th>
                 <th>Status</th>
-                {!readOnly && <th>Aksi</th>}
+                {hasActions && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={!readOnly ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={hasActions ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
                     Memuat {meta.title.toLowerCase()}...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={!readOnly ? 6 : 5}
+                    colSpan={hasActions ? 6 : 5}
                     style={{ textAlign: "center", padding: "24px", color: "#dc2626" }}
                   >
                     {error}
@@ -251,7 +376,7 @@ export function DirectoryView({
                 </tr>
               ) : totalCount === 0 ? (
                 <tr>
-                  <td colSpan={!readOnly ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={hasActions ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
                     Belum ada data.
                   </td>
                 </tr>
@@ -289,12 +414,21 @@ export function DirectoryView({
                     <td>
                       <b className="badge success">Aktif</b>
                     </td>
-                    {!readOnly && (
+                    {hasActions && (
                       <td>
-                        <TableActions
-                          onEdit={() => openEdit({ prodi: p, name: p.nama_prodi })}
-                          onDelete={() => handleDelete(p.id, p.nama_prodi)}
-                        />
+                        {canManageProgramScope ? (
+                          <Button
+                            variant="danger"
+                            onClick={() => handleRemoveProgramScope(p)}
+                          >
+                            Keluarkan
+                          </Button>
+                        ) : (
+                          <TableActions
+                            onEdit={() => openEdit({ prodi: p, name: p.nama_prodi })}
+                            onDelete={() => handleDelete(p.id, p.nama_prodi)}
+                          />
+                        )}
                       </td>
                     )}
                   </tr>

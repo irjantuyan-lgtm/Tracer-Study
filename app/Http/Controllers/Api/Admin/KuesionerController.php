@@ -3,23 +3,24 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Imports\PertanyaanImport;
+use App\Models\AuditLog;
 use App\Models\InstrumenTemplate;
 use App\Models\Pertanyaan;
-use App\Imports\PertanyaanImport;
-use Maatwebsite\Excel\Facades\Excel;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
-use App\Models\AuditLog;
 use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KuesionerController extends Controller
 {
     public function index($instrumen_id)
     {
         $instrumen = $this->findAllowedInstrument($instrumen_id);
-        if ($instrumen instanceof \Illuminate\Http\JsonResponse) {
+        if ($instrumen instanceof JsonResponse) {
             return $instrumen;
         }
 
@@ -32,7 +33,7 @@ class KuesionerController extends Controller
     public function store(Request $request, $instrumen_id)
     {
         $instrumen = $this->findAllowedInstrument($instrumen_id);
-        if ($instrumen instanceof \Illuminate\Http\JsonResponse) {
+        if ($instrumen instanceof JsonResponse) {
             return $instrumen;
         }
 
@@ -63,7 +64,7 @@ class KuesionerController extends Controller
     public function update(Request $request, $pertanyaan_id)
     {
         $pertanyaan = Pertanyaan::with('instrumen')->find($pertanyaan_id);
-        if (!$pertanyaan) {
+        if (! $pertanyaan) {
             return response()->json(['message' => 'Pertanyaan tidak ditemukan'], 404);
         }
 
@@ -102,7 +103,7 @@ class KuesionerController extends Controller
     public function destroy($pertanyaan_id)
     {
         $pertanyaan = Pertanyaan::with('instrumen')->find($pertanyaan_id);
-        if (!$pertanyaan) {
+        if (! $pertanyaan) {
             return response()->json(['message' => 'Pertanyaan tidak ditemukan'], 404);
         }
 
@@ -125,20 +126,22 @@ class KuesionerController extends Controller
     private function findAllowedInstrument($instrumenId)
     {
         $instrumen = InstrumenTemplate::find($instrumenId);
-        if (!$instrumen) {
+        if (! $instrumen) {
             return response()->json(['message' => 'Instrumen kuesioner tidak ditemukan'], 404);
         }
 
         $accessResponse = $this->authorizeInstrument($instrumen);
+
         return $accessResponse ?? $instrumen;
     }
 
-    private function authorizeInstrument(InstrumenTemplate $instrumen): ?\Illuminate\Http\JsonResponse
+    private function authorizeInstrument(InstrumenTemplate $instrumen): ?JsonResponse
     {
         $user = Auth::user();
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && (int) $instrumen->prodi_id !== (int) $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak berhak mengelola instrumen program studi lain'], 403);
+        if ($user && $user->accessibleProgramStudiIds() !== null
+            && ($instrumen->prodi_id === null
+                || ! $user->canAccessProgramStudi((int) $instrumen->prodi_id))) {
+            return response()->json(['message' => 'Anda tidak berhak mengelola instrumen program studi di luar cakupan Anda.'], 403);
         }
 
         return null;
@@ -149,19 +152,18 @@ class KuesionerController extends Controller
     {
         // 1. Cek apakah ID instrumen (kuesioner) valid
         $instrumen = InstrumenTemplate::find($instrumen_id);
-        if (!$instrumen) {
+        if (! $instrumen) {
             return response()->json(['message' => 'Instrumen kuesioner tidak ditemukan'], 404);
         }
 
-        $user = Auth::user();
-        if ($user && $user->role && $user->role->nama_role === 'Admin Prodi'
-            && (int) $instrumen->prodi_id !== (int) $user->prodi_id) {
-            return response()->json(['message' => 'Anda tidak berhak mengubah instrumen program studi lain'], 403);
+        $accessResponse = $this->authorizeInstrument($instrumen);
+        if ($accessResponse) {
+            return $accessResponse;
         }
 
         // 2. Validasi file yang diupload (wajib ada, format excel/csv, max 2MB)
         $validator = Validator::make($request->all(), [
-            'file_excel' => 'required|mimes:xlsx,xls,csv|max:2048'
+            'file_excel' => 'required|mimes:xlsx,xls,csv|max:2048',
         ]);
 
         if ($validator->fails()) {
@@ -175,7 +177,7 @@ class KuesionerController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Data pertanyaan kuesioner berhasil diimpor dari Excel!'
+                'message' => 'Data pertanyaan kuesioner berhasil diimpor dari Excel!',
             ], 200);
 
         } catch (Exception $e) {
@@ -183,7 +185,7 @@ class KuesionerController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal mengimpor data. Pastikan format Excel sesuai template.',
-                'error_detail' => $e->getMessage()
+                'error_detail' => $e->getMessage(),
             ], 500);
         }
     }
