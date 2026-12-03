@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Role, UserApiItem } from "../types";
 import { PageIntro, Button, Toolbar, TableActions, Icon } from "../components/common";
+import { getAuthToken } from "../utils/auth";
 
 export function UserManagementView({
   role,
@@ -29,7 +30,7 @@ export function UserManagementView({
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const res = await fetch("/api/users", {
         headers: {
           Accept: "application/json",
@@ -70,7 +71,7 @@ export function UserManagementView({
   const handleDelete = async (u: UserApiItem) => {
     if (!window.confirm(`Hapus akun "${u.username}" secara permanen?`)) return;
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const res = await fetch(`/api/users/${u.id}`, {
         method: "DELETE",
         headers: {

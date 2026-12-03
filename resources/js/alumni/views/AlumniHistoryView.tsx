@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { formatDateTimeWita, formatDateWita } from "../../utils";
+import { getAuthToken } from "../../utils/auth";
 
 interface HistoryResponse {
   id: number;
@@ -57,7 +58,7 @@ export function AlumniHistoryView({
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
 
     if (!token) {
       setError("Sesi login berakhir. Silakan login kembali.");

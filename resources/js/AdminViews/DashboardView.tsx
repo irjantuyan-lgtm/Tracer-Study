@@ -3,6 +3,7 @@ import { Page, Role } from "../types";
 import { roles } from "../data";
 import { Icon, StatCard } from "../components/common";
 import { formatDateTimeWita } from "../utils";
+import { getAuthToken } from "../utils/auth";
 
 interface DashboardStats {
   periode_aktif: string;
@@ -41,7 +42,7 @@ export function DashboardView({
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
 
     fetch("/api/dashboard/statistik", {
       signal: controller.signal,

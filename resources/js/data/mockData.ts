@@ -7,7 +7,7 @@ export const roles: Record<Role, RoleInfo> = {
   super: {
     label: "Super Admin",
     short: "SA",
-    scope: "Universitas HKBP Nommensen",
+    scope: "Universitas I Gusti Bagus Sugriwa Denpasar",
     greeting: "Super Admin",
   },
   faculty: {

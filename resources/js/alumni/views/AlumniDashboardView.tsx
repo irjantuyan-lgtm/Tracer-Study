@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { formatDateWita, formatTimeWita } from "../../utils";
+import { getAuthToken } from "../../utils/auth";
 
 export function AlumniDashboardView({
   navigate,
@@ -31,7 +32,7 @@ export function AlumniDashboardView({
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setStatusError("Sesi login berakhir. Silakan login kembali.");
       return () => controller.abort();
@@ -244,7 +245,7 @@ export function AlumniDashboardView({
             <div className="alumni-modal-body">
               <p>
                 Tracer study merupakan langkah strategis Fakultas Sains dan Teknologi (FAST)
-                Universitas HKBP Nommensen untuk memetakan transisi alumni ke dunia kerja.
+                Universitas I Gusti Bagus Sugriwa Denpasar untuk memetakan transisi alumni ke dunia kerja.
               </p>
               <ul className="alumni-modal-list">
                 <li>

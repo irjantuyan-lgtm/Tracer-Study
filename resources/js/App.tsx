@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { Page, Role, ModalData, PeriodeApiItem, PertanyaanApiItem } from "./types";
 import { nav } from "./data";
-import { Icon, Modal } from "./components/common";
+import { Button, Icon, Modal } from "./components/common";
 import { Sidebar, Header } from "./components/layout";
 import { AlumniApp } from "./alumni";
 import { PasswordResetView } from "./components/PasswordResetView";
-import { revokeCurrentSession, roleFromServer } from "./utils/auth";
+import {
+  clearAuthToken,
+  getAuthToken,
+  revokeCurrentSession,
+  roleFromServer,
+} from "./utils/auth";
 import {
   LoginView,
   DashboardView,
@@ -61,7 +66,7 @@ function getSavedPortal(): "admin" | "alumni" {
 
 export default function App() {
   const hasToken =
-    typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+    typeof window !== "undefined" && Boolean(getAuthToken());
   const savedRole = getSavedRole();
   const initialPortal = getSavedPortal();
 
@@ -73,6 +78,7 @@ export default function App() {
   const detail = detailPeriod !== null;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modal, setModal] = useState<null | ModalData>(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [alumniRefreshKey, setAlumniRefreshKey] = useState(0);
   const [questionnaireRefreshKey, setQuestionnaireRefreshKey] = useState(0);
   const [directoryRefreshKey, setDirectoryRefreshKey] = useState(0);
@@ -85,7 +91,8 @@ export default function App() {
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
+    let shouldClearSession = false;
     fetch("/api/user", {
       headers: {
         Accept: "application/json",
@@ -93,13 +100,20 @@ export default function App() {
       },
     })
       .then(async (response) => {
-        const json = await response.json();
-        if (!response.ok) {
-          throw new Error(json.message || "Sesi login tidak valid.");
+        if (response.status === 401) {
+          shouldClearSession = true;
+          throw new Error("Sesi login tidak valid.");
         }
+
+        if (!response.ok) {
+          throw new Error("Sesi login tidak dapat diverifikasi.");
+        }
+
+        const json = await response.json();
 
         const serverRole = roleFromServer(json.role?.nama_role);
         if (!serverRole) {
+          shouldClearSession = true;
           throw new Error("Role akun tidak dikenali.");
         }
 
@@ -112,13 +126,18 @@ export default function App() {
         }
       })
       .catch(() => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("role");
-        localStorage.removeItem("portal");
-        localStorage.removeItem("alumni_data");
-        setLoggedIn(false);
-        setPortal("admin");
-        setRole("super");
+        if (shouldClearSession) {
+          clearAuthToken();
+          localStorage.removeItem("role");
+          localStorage.removeItem("portal");
+          localStorage.removeItem("alumni_data");
+          setLoggedIn(false);
+          setPortal("admin");
+          setRole("super");
+          return;
+        }
+
+        notify("Tidak dapat memeriksa sesi. Token tetap tersimpan; periksa koneksi.");
       })
       .finally(() => setAuthChecking(false));
   }, []);
@@ -138,7 +157,7 @@ export default function App() {
   };
 
   const clearSession = () => {
-    localStorage.removeItem("token");
+    clearAuthToken();
     localStorage.removeItem("role");
     localStorage.removeItem("portal");
     localStorage.removeItem("alumni_data");
@@ -155,6 +174,15 @@ export default function App() {
     if (!revoked) {
       notify("Sesi lokal ditutup, tetapi token tidak dapat dicabut dari server. Periksa koneksi.");
     }
+  };
+
+  const confirmLogout = () => {
+    setLogoutConfirmOpen(false);
+    void logoutAdmin();
+    window.location.hash = "";
+    setDetailPeriod(null);
+    setModal(null);
+    setMobileOpen(false);
   };
 
   const changePage = (next: Page) => {
@@ -236,13 +264,7 @@ export default function App() {
         mobileOpen={mobileOpen}
         close={() => setMobileOpen(false)}
         role={role}
-        logout={() => {
-          void logoutAdmin();
-          window.location.hash = "";
-          setDetailPeriod(null);
-          setModal(null);
-          setMobileOpen(false);
-        }}
+        logout={() => setLogoutConfirmOpen(true)}
       />
       <div className="app-main">
         <Header
@@ -405,6 +427,25 @@ export default function App() {
           {page === "settings" && <SettingsView />}
         </main>
       </div>
+
+      {logoutConfirmOpen && (
+        <Modal
+          title="Konfirmasi keluar"
+          close={() => setLogoutConfirmOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
+                Batal
+              </Button>
+              <Button variant="danger" onClick={confirmLogout}>
+                Ya, keluar
+              </Button>
+            </>
+          }
+        >
+          <p>Apakah Anda yakin ingin keluar dari akun?</p>
+        </Modal>
+      )}
 
       {modal && (
         <Modal

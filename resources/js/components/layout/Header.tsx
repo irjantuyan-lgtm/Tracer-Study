@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Role } from "../../types";
 import { roles } from "../../data";
 import { Icon } from "../common";
@@ -20,6 +20,33 @@ export function Header({
   breadcrumbs,
   actions,
 }: HeaderProps) {
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notificationOpen) {
+      return;
+    }
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!notificationRef.current?.contains(event.target as Node)) {
+        setNotificationOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setNotificationOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationOpen]);
+
   // Jika dipanggil dari DetailView / HomeView (dengan breadcrumbs / subtitle / actions)
   if (breadcrumbs || subtitle || actions) {
     return (
@@ -75,10 +102,24 @@ export function Header({
         </div>
       </div>
       <div className="profile-area">
-        <button className="notification">
-          <Icon name="bell" />
-          <span />
-        </button>
+        <div className="header-notification-wrap" ref={notificationRef}>
+          <button
+            type="button"
+            className="notification"
+            aria-label="Notifikasi"
+            aria-expanded={notificationOpen}
+            aria-controls="header-notifications"
+            onClick={() => setNotificationOpen((open) => !open)}
+          >
+            <Icon name="bell" />
+          </button>
+          {notificationOpen && (
+            <div className="header-notification-popover" id="header-notifications" role="status">
+              <strong>Notifikasi</strong>
+              <p>Belum ada notifikasi baru.</p>
+            </div>
+          )}
+        </div>
         <div className="profile">
           <div className="avatar">{roles[currentRole].short}</div>
           <div>

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { PeriodeApiItem, PertanyaanApiItem, Role } from "../types";
 import { PageIntro, Button, TableActions, Icon } from "../components/common";
 import { formatDateTimeWita, formatDateWita } from "../utils";
+import { getAuthToken } from "../utils/auth";
 
 interface SubmittedResponse {
   id: number;
@@ -86,7 +87,7 @@ export function QuestionnaireDetailView({
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const response = await fetch(`/api/kuesioner/${periode.instrumen_snapshot_id}/pertanyaan`, {
         headers: {
           Accept: "application/json",
@@ -118,7 +119,7 @@ export function QuestionnaireDetailView({
       setResponseLoading(true);
       setResponseError("");
       try {
-        const token = localStorage.getItem("token");
+        const token = getAuthToken();
         const response = await fetch(
           `/api/periode/${periode.id}/respons?page=${responsePage}`,
           {
@@ -160,7 +161,7 @@ export function QuestionnaireDetailView({
     if (!window.confirm(`Hapus pertanyaan "${question.teks_pertanyaan}"?`)) return;
 
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const response = await fetch(`/api/pertanyaan/${question.id}`, {
         method: "DELETE",
         headers: {

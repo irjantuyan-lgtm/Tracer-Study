@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
+import { getAuthToken } from "../../utils/auth";
 
 interface QuestionnaireQuestion {
   id: number;
@@ -33,7 +34,7 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
 
     if (!token) {
       setErrorMessage("Sesi login berakhir. Silakan login kembali.");
@@ -129,7 +130,7 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setErrorMessage("Sesi login berakhir. Silakan login kembali.");
       return;
@@ -176,7 +177,7 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setErrorMessage("Sesi login berakhir. Silakan login kembali.");
       return;

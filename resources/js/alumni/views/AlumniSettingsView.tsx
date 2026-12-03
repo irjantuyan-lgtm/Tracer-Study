@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
+import { getAuthToken } from "../../utils/auth";
 
 export function AlumniSettingsView({
   alumni,
@@ -28,7 +29,7 @@ export function AlumniSettingsView({
   };
 
   const loadPreferences = async () => {
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setPreferencesError("Sesi login berakhir. Silakan login kembali.");
       return;
@@ -60,7 +61,7 @@ export function AlumniSettingsView({
   }, []);
 
   const savePreferences = async (nextEmail: boolean, nextReminder: boolean) => {
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setPreferencesError("Sesi login berakhir. Silakan login kembali.");
       return;
@@ -124,7 +125,7 @@ export function AlumniSettingsView({
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setPwdError("Sesi login berakhir. Silakan login kembali.");
       return;

@@ -4,7 +4,7 @@ export function AlumniLogo({ compact = false }: { compact?: boolean }) {
       <div className="logo-images">
         <img
           src="/logo_uhn.png"
-          alt="Logo Universitas HKBP Nommensen"
+          alt="Logo Universitas I Gusti Bagus Sugriwa Denpasar"
           className="logo-img logo-uhn"
         />
         <img

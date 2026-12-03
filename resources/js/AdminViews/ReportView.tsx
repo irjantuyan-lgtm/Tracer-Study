@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { PeriodeApiItem, ProdiApiItem, Role } from "../types";
 import { PageIntro, Button, StatCard } from "../components/common";
 import { formatDateTimeWita } from "../utils";
+import { getAuthToken } from "../utils/auth";
 
 interface StatistikData {
   periode_id: number | null;
@@ -23,7 +24,7 @@ interface StatistikData {
 }
 
 function requestHeaders(): HeadersInit {
-  const token = localStorage.getItem("token");
+  const token = getAuthToken();
 
   return {
     Accept: "application/json",

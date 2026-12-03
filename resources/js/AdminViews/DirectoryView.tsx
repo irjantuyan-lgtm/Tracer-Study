@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DosenApiItem, PegawaiApiItem, ProdiApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
+import { getAuthToken } from "../utils/auth";
 
 export function DirectoryView({
   type,
@@ -59,7 +60,7 @@ export function DirectoryView({
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const endpoint =
         type === "lecturers" ? "/api/dosen" : type === "employees" ? "/api/pegawai" : "/api/program-studi";
       const res = await fetch(endpoint, {
@@ -117,7 +118,7 @@ export function DirectoryView({
   const handleDelete = async (id: number, label: string) => {
     if (!window.confirm(`Hapus data "${label}" secara permanen?`)) return;
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const endpoint =
         type === "lecturers"
           ? `/api/dosen/${id}`

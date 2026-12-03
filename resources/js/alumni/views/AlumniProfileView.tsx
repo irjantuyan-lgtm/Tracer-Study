@@ -1,6 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData, RiwayatPekerjaanItem } from "../types";
+import { getAuthToken } from "../../utils/auth";
 
 interface ProfileFormData {
   namaLengkap: string;
@@ -101,7 +102,7 @@ export function AlumniProfileView({
   };
 
   const saveProfile = async () => {
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setError("Sesi login berakhir. Silakan login kembali.");
       return;
@@ -158,7 +159,7 @@ export function AlumniProfileView({
 
   const saveJob = async (event: FormEvent) => {
     event.preventDefault();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setJobError("Sesi login berakhir. Silakan login kembali.");
       return;
@@ -210,7 +211,7 @@ export function AlumniProfileView({
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) {
       setJobError("Sesi login berakhir. Silakan login kembali.");
       return;

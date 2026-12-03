@@ -1,7 +1,12 @@
 import { FormEvent, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniLogo } from "../components/AlumniLogo";
-import { roleFromServer } from "../../utils/auth";
+import {
+  getRememberedLoginId,
+  roleFromServer,
+  storeAuthToken,
+  storeRememberedLoginId,
+} from "../../utils/auth";
 
 export function AlumniLoginView({
   onLogin,
@@ -10,7 +15,7 @@ export function AlumniLoginView({
   onLogin: () => void;
   onSwitchToAdmin?: () => void;
 }) {
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(() => getRememberedLoginId("alumni"));
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
@@ -49,7 +54,8 @@ export function AlumniLoginView({
         return;
       }
 
-      localStorage.setItem("token", json.data.access_token);
+      storeAuthToken(json.data.access_token, remember);
+      storeRememberedLoginId("alumni", identifier, remember);
       localStorage.setItem("role", "alumni");
       localStorage.setItem("portal", "alumni");
       if (json.data.user?.alumni) {
@@ -110,7 +116,7 @@ export function AlumniLoginView({
           </p>
         </div>
         <div className="brand-footer">
-          Fakultas Sains dan Teknologi <span>·</span> Universitas HKBP Nommensen
+          Fakultas Sains dan Teknologi <span>·</span> Universitas I Gusti Bagus Sugriwa Denpasar
         </div>
       </section>
       <section className="login-panel">
@@ -161,6 +167,7 @@ export function AlumniLoginView({
               Email atau NIM
               <input
                 type="text"
+                name="username"
                 placeholder="Masukkan email atau NIM"
                 value={identifier}
                 onChange={(event) => setIdentifier(event.target.value)}
@@ -172,6 +179,7 @@ export function AlumniLoginView({
               Kata sandi
               <input
                 type="password"
+                name="password"
                 placeholder="Masukkan kata sandi"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}

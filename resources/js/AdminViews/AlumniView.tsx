@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlumniApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
+import { getAuthToken } from "../utils/auth";
 
 export function AlumniView({
   notify,
@@ -27,7 +28,7 @@ export function AlumniView({
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     setLoading(true);
     setError("");
 
@@ -66,7 +67,7 @@ export function AlumniView({
       return;
     }
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     try {
       const res = await fetch(`/api/alumni/${item.id}`, {
         method: "DELETE",
@@ -88,7 +89,7 @@ export function AlumniView({
   };
 
   const handleEkspor = async () => {
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     notify("Menyiapkan file PDF...");
     try {
       const res = await fetch("/api/alumni/cetak-akun", {

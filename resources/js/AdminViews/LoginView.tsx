@@ -1,7 +1,12 @@
 import { FormEvent, useState } from "react";
 import { Role } from "../types";
 import { Button, Icon } from "../components/common";
-import { roleFromServer } from "../utils/auth";
+import {
+  getRememberedLoginId,
+  roleFromServer,
+  storeAuthToken,
+  storeRememberedLoginId,
+} from "../utils/auth";
 
 const campusPhoto = "/uhnsugriwa.png";
 
@@ -30,13 +35,14 @@ function LoginBrand() {
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
-  const [loginId, setLoginId] = useState("");
+  const [loginId, setLoginId] = useState(() => getRememberedLoginId("admin"));
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotMessage, setForgotMessage] = useState("");
+  const [remember, setRemember] = useState(true);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -70,7 +76,8 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
         return;
       }
 
-      localStorage.setItem("token", json.data.access_token);
+      storeAuthToken(json.data.access_token, remember);
+      storeRememberedLoginId("admin", loginId, remember);
       localStorage.setItem("role", actualRole);
       localStorage.setItem("portal", actualRole === "alumni" ? "alumni" : "admin");
       if (json.data.user?.alumni) {
@@ -152,8 +159,12 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                   placeholder="nama@kampus.ac.id"
                 />
               </label>
-              {error && <p role="alert" style={{ color: "#dc2626" }}>{error}</p>}
-              {forgotMessage && <p role="status">{forgotMessage}</p>}
+              <p
+                className={`login-feedback${forgotMessage ? " is-success" : ""}`}
+                role={error ? "alert" : forgotMessage ? "status" : undefined}
+              >
+                {error || forgotMessage}
+              </p>
               <Button type="submit" className="full-button" disabled={loading}>
                 {loading ? "Mengirim..." : "Kirim tautan reset"}
               </Button>
@@ -191,6 +202,8 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
               Username
               <input
                 required
+                name="username"
+                autoComplete="username"
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value)}
                 placeholder="Masukkan email atau NIM"
@@ -204,6 +217,8 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
                 <input
                   required
                   type={show ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan password"
@@ -257,7 +272,12 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
             {/* forgot + remember */}
             <div className="form-options">
               <label className="check-label">
-                <input type="checkbox" defaultChecked /> Ingat saya
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                />{" "}
+                Ingat saya
               </label>
               <button
                 type="button"
@@ -272,7 +292,9 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
               </button>
             </div>
 
-            {error && <p style={{ color: "#dc2626", fontSize: "0.9rem" }}>{error}</p>}
+            <p className="login-feedback" role={error ? "alert" : undefined}>
+              {error}
+            </p>
 
             {/* submit button */}
             <Button type="submit" className="full-button">

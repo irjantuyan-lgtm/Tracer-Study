@@ -8,7 +8,8 @@ import { AlumniQuestionnaireForm } from "./views/AlumniQuestionnaireForm";
 import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
 import { AlumniLoginView } from "./views/AlumniLoginView";
-import { revokeCurrentSession } from "../utils/auth";
+import { Button, Modal } from "../components/common";
+import { clearAuthToken, getAuthToken, revokeCurrentSession } from "../utils/auth";
 import "./alumni.css";
 
 export interface AlumniAppProps {
@@ -41,7 +42,7 @@ export function AlumniApp({
 }: AlumniAppProps) {
   const [loggedIn, setLoggedIn] = useState(() => {
     if (typeof window !== "undefined") {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const role = localStorage.getItem("role");
       if (token && role === "alumni") return true;
     }
@@ -49,6 +50,7 @@ export function AlumniApp({
   });
   const [page, setPage] = useState<AlumniPage>(() => getAlumniPage());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [alumni, setAlumni] = useState<AlumniData | null>(() => {
     try {
       const saved = localStorage.getItem("alumni_data");
@@ -76,7 +78,7 @@ export function AlumniApp({
   }, []);
 
   const fetchProfile = async () => {
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token) return;
     try {
       const res = await fetch("/api/alumni/profil-saya", {
@@ -122,7 +124,7 @@ export function AlumniApp({
     const revoked = await revokeCurrentSession();
     setLoggedIn(false);
     setAlumni(null);
-    localStorage.removeItem("token");
+    clearAuthToken();
     localStorage.removeItem("role");
     localStorage.removeItem("alumni_data");
     localStorage.removeItem("portal");
@@ -131,6 +133,11 @@ export function AlumniApp({
       window.location.hash = "";
     }
     onLogout?.(revoked);
+  };
+
+  const confirmLogout = () => {
+    setLogoutConfirmOpen(false);
+    void handleLogout();
   };
 
   return (
@@ -151,7 +158,7 @@ export function AlumniApp({
             setPage={handlePageChange}
             open={menuOpen}
             setOpen={setMenuOpen}
-            onLogout={handleLogout}
+            onLogout={() => setLogoutConfirmOpen(true)}
           />
           <main className="main-area">
             <AlumniTopbar
@@ -174,6 +181,24 @@ export function AlumniApp({
             {page === "settings" && <AlumniSettingsView alumni={alumni} />}
           </main>
         </div>
+      )}
+      {logoutConfirmOpen && (
+        <Modal
+          title="Konfirmasi keluar"
+          close={() => setLogoutConfirmOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
+                Batal
+              </Button>
+              <Button variant="danger" onClick={confirmLogout}>
+                Ya, keluar
+              </Button>
+            </>
+          }
+        >
+          <p>Apakah Anda yakin ingin keluar dari akun?</p>
+        </Modal>
       )}
     </div>
   );

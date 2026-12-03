@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AuditLogApiItem } from "../types";
 import { PageIntro, Button, Toolbar } from "../components/common";
 import { formatDateTimeWita } from "../utils";
+import { getAuthToken } from "../utils/auth";
 
 export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
   const [search, setSearch] = useState("");
@@ -15,7 +16,7 @@ export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
       setLoading(true);
       setError("");
       try {
-        const token = localStorage.getItem("token");
+        const token = getAuthToken();
         const res = await fetch("/api/audit-logs", {
           headers: {
             Accept: "application/json",

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PeriodeApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
 import { formatDateWita } from "../utils";
+import { getAuthToken } from "../utils/auth";
 
 export function QuestionnairesView({
   openDetail,
@@ -28,7 +29,7 @@ export function QuestionnairesView({
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const res = await fetch("/api/periode", {
         headers: {
           Accept: "application/json",
@@ -78,7 +79,7 @@ export function QuestionnairesView({
     }
 
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const res = await fetch(`/api/periode/${q.id}/ubah-status`, {
         method: "POST",
         headers: {
@@ -105,7 +106,7 @@ export function QuestionnairesView({
       return;
     }
     try {
-      const token = localStorage.getItem("token");
+      const token = getAuthToken();
       const res = await fetch(`/api/periode/${q.id}`, {
         method: "DELETE",
         headers: {
