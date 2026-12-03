@@ -7,15 +7,12 @@ import { AlumniProfileView } from "./views/AlumniProfileView";
 import { AlumniQuestionnaireForm } from "./views/AlumniQuestionnaireForm";
 import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
-import { AlumniLoginView } from "./views/AlumniLoginView";
 import { Button, Modal } from "../components/common";
 import { clearAuthToken, getAuthToken, revokeCurrentSession } from "../utils/auth";
 import "./alumni.css";
 
 export interface AlumniAppProps {
-  initialLoggedIn?: boolean;
   onLogout?: (revoked: boolean) => void;
-  onSwitchPortal?: () => void;
 }
 
 const validAlumniPages: AlumniPage[] = [
@@ -35,19 +32,7 @@ function getAlumniPage(): AlumniPage {
   return "dashboard";
 }
 
-export function AlumniApp({
-  initialLoggedIn = true,
-  onLogout,
-  onSwitchPortal,
-}: AlumniAppProps) {
-  const [loggedIn, setLoggedIn] = useState(() => {
-    if (typeof window !== "undefined") {
-      const token = getAuthToken();
-      const role = localStorage.getItem("role");
-      if (token && role === "alumni") return true;
-    }
-    return initialLoggedIn;
-  });
+export function AlumniApp({ onLogout }: AlumniAppProps) {
   const [page, setPage] = useState<AlumniPage>(() => getAlumniPage());
   const [menuOpen, setMenuOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -103,17 +88,15 @@ export function AlumniApp({
   };
 
   useEffect(() => {
-    if (loggedIn) {
-      fetchProfile();
-      const onFocus = () => fetchProfile();
-      window.addEventListener("focus", onFocus);
-      document.addEventListener("visibilitychange", onFocus);
-      return () => {
-        window.removeEventListener("focus", onFocus);
-        document.removeEventListener("visibilitychange", onFocus);
-      };
-    }
-  }, [loggedIn]);
+    fetchProfile();
+    const onFocus = () => fetchProfile();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
 
   const title = useMemo(
     () => navItems.find((item) => item.id === page)?.label ?? "Dashboard",
@@ -122,7 +105,6 @@ export function AlumniApp({
 
   const handleLogout = async () => {
     const revoked = await revokeCurrentSession();
-    setLoggedIn(false);
     setAlumni(null);
     clearAuthToken();
     localStorage.removeItem("role");
@@ -142,46 +124,35 @@ export function AlumniApp({
 
   return (
     <div className="alumni-portal">
-      {!loggedIn ? (
-        <AlumniLoginView
-          onLogin={() => {
-            setLoggedIn(true);
-            handlePageChange("dashboard");
-            fetchProfile();
-          }}
-          onSwitchToAdmin={onSwitchPortal}
+      <div className="app-shell">
+        <AlumniSidebar
+          page={page}
+          setPage={handlePageChange}
+          open={menuOpen}
+          setOpen={setMenuOpen}
+          onLogout={() => setLogoutConfirmOpen(true)}
         />
-      ) : (
-        <div className="app-shell">
-          <AlumniSidebar
-            page={page}
-            setPage={handlePageChange}
-            open={menuOpen}
-            setOpen={setMenuOpen}
-            onLogout={() => setLogoutConfirmOpen(true)}
+        <main className="main-area">
+          <AlumniTopbar
+            title={title}
+            onMenu={() => setMenuOpen(true)}
+            alumni={alumni}
           />
-          <main className="main-area">
-            <AlumniTopbar
-              title={title}
-              onMenu={() => setMenuOpen(true)}
-              alumni={alumni}
-            />
-            {page === "dashboard" && (
-              <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
-            )}
-            {page === "profile" && (
-              <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
-            )}
-            {page === "questionnaire" && (
-              <AlumniQuestionnaireForm alumni={alumni} />
-            )}
-            {page === "history" && (
-              <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
-            )}
-            {page === "settings" && <AlumniSettingsView alumni={alumni} />}
-          </main>
-        </div>
-      )}
+          {page === "dashboard" && (
+            <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
+          )}
+          {page === "profile" && (
+            <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
+          )}
+          {page === "questionnaire" && (
+            <AlumniQuestionnaireForm alumni={alumni} />
+          )}
+          {page === "history" && (
+            <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
+          )}
+          {page === "settings" && <AlumniSettingsView alumni={alumni} />}
+        </main>
+      </div>
       {logoutConfirmOpen && (
         <Modal
           title="Konfirmasi keluar"

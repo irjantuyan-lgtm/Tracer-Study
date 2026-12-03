@@ -35,7 +35,9 @@ function LoginBrand() {
 
 export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
   const [show, setShow] = useState(false);
-  const [loginId, setLoginId] = useState(() => getRememberedLoginId("admin"));
+  const [loginId, setLoginId] = useState(
+    () => getRememberedLoginId("admin") || getRememberedLoginId("alumni")
+  );
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -77,7 +79,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       }
 
       storeAuthToken(json.data.access_token, remember);
-      storeRememberedLoginId("admin", loginId, remember);
+      storeRememberedLoginId(actualRole === "alumni" ? "alumni" : "admin", loginId, remember);
       localStorage.setItem("role", actualRole);
       localStorage.setItem("portal", actualRole === "alumni" ? "alumni" : "admin");
       if (json.data.user?.alumni) {
@@ -194,12 +196,12 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
             <h2>Sistem Informasi Alumni</h2>
             <p className="login-system-name">Selamat datang</p>
             <p className="muted">
-              Masuk untuk mengelola data tracer study FAST.
+              Masuk untuk mengakses fitur sesuai dengan hak akun Anda.
             </p>
 
             {/* username */}
             <label>
-              Username
+              Email atau NIM
               <input
                 required
                 name="username"

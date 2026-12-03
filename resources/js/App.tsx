@@ -54,9 +54,6 @@ function getSavedRole(): Role {
 
 function getSavedPortal(): "admin" | "alumni" {
   if (typeof window === "undefined") return "admin";
-  const urlPortal = new URLSearchParams(window.location.search).get("portal");
-  if (urlPortal === "alumni" || urlPortal === "admin") return urlPortal;
-  if (window.location.pathname.startsWith("/alumni")) return "alumni";
   const savedRole = localStorage.getItem("role");
   if (savedRole === "alumni") return "alumni";
   const savedPortal = localStorage.getItem("portal");
@@ -210,25 +207,6 @@ export default function App() {
     return <main className="login-page"><p role="status">Memeriksa sesi...</p></main>;
   }
 
-  // Jika sedang membuka portal alumni
-  if (portal === "alumni") {
-    return (
-      <AlumniApp
-        initialLoggedIn={loggedIn && (role === "alumni" || savedRole === "alumni")}
-        onLogout={(revoked) => {
-          clearSession();
-          if (!revoked) {
-            notify("Sesi lokal ditutup, tetapi token tidak dapat dicabut dari server. Periksa koneksi.");
-          }
-        }}
-        onSwitchPortal={() => {
-          setPortal("admin");
-          localStorage.setItem("portal", "admin");
-        }}
-      />
-    );
-  }
-
   if (!loggedIn) {
     return (
       <LoginView
@@ -246,6 +224,19 @@ export default function App() {
             localStorage.setItem("portal", "admin");
             localStorage.setItem("role", serverRole);
             changePage("dashboard");
+          }
+        }}
+      />
+    );
+  }
+
+  if (portal === "alumni") {
+    return (
+      <AlumniApp
+        onLogout={(revoked) => {
+          clearSession();
+          if (!revoked) {
+            notify("Sesi lokal ditutup, tetapi token tidak dapat dicabut dari server. Periksa koneksi.");
           }
         }}
       />

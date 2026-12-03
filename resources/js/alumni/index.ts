@@ -8,6 +8,5 @@ export * from "./views/AlumniProfileView";
 export * from "./views/AlumniQuestionnaireForm";
 export * from "./views/AlumniHistoryView";
 export * from "./views/AlumniSettingsView";
-export * from "./views/AlumniLoginView";
 export { AlumniApp } from "./AlumniApp";
 export { default } from "./AlumniApp";
