@@ -49,7 +49,7 @@ class UserController extends Controller
             ], 422);
         }
 
-        $authUser = Auth::user();
+        $authUser = $this->authenticatedUser();
         if ($role->nama_role === 'Admin Prodi'
             && $authUser?->role?->nama_role === 'Admin Fakultas'
             && ! $authUser->canAccessProgramStudi((int) $data['prodi_id'])) {
@@ -169,7 +169,7 @@ class UserController extends Controller
      */
     private function manageableRoleNames(): array
     {
-        return match (Auth::user()?->role?->nama_role) {
+        return match ($this->authenticatedUser()?->role?->nama_role) {
             'Superadmin' => ['Admin Fakultas', 'Admin Prodi'],
             'Admin Fakultas' => ['Admin Prodi'],
             default => [],
@@ -185,7 +185,7 @@ class UserController extends Controller
                 $this->manageableRoleNames(),
             ));
 
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         if ($user?->role?->nama_role === 'Admin Fakultas') {
             $query->whereIn('prodi_id', $user->accessibleProgramStudiIds() ?? []);
         }

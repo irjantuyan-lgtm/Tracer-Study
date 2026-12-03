@@ -7,7 +7,6 @@ use App\Models\AuditLog;
 use App\Models\ProgramStudi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
@@ -15,7 +14,7 @@ class AdminFakultasProgramStudiController extends Controller
 {
     public function index(): JsonResponse
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $assignedIds = $user->programStudiDikelola()->pluck('program_studi.id');
 
         return response()->json([
@@ -43,7 +42,7 @@ class AdminFakultasProgramStudiController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $programIds = array_map('intval', $validator->validated()['prodi_ids']);
 
         DB::transaction(function () use ($user, $programIds): void {
@@ -63,7 +62,7 @@ class AdminFakultasProgramStudiController extends Controller
 
     public function destroy(ProgramStudi $programStudi): JsonResponse
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $detached = $user->programStudiDikelola()->detach($programStudi->id);
 
         if ($detached === 0) {

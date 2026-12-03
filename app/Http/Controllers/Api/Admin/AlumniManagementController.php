@@ -11,7 +11,6 @@ use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +21,7 @@ class AlumniManagementController extends Controller
     public function index()
     {
         $query = Alumni::with('programStudi');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -65,7 +64,7 @@ class AlumniManagementController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $authUser = Auth::user();
+        $authUser = $this->authenticatedUser();
         if ($authUser && ! $authUser->canAccessProgramStudi((int) $request->prodi_id)) {
             return response()->json(['message' => 'Anda hanya boleh menambah alumni pada program studi dalam cakupan Anda.'], 403);
         }
@@ -126,7 +125,7 @@ class AlumniManagementController extends Controller
 
     public function update(Request $request, $id)
     {
-        $authUser = Auth::user();
+        $authUser = $this->authenticatedUser();
         $alumniQuery = Alumni::query();
         $accessibleProgramIds = $authUser->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -208,7 +207,7 @@ class AlumniManagementController extends Controller
 
     public function destroy($id)
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $query = Alumni::query();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -246,7 +245,7 @@ class AlumniManagementController extends Controller
     public function cetakAkunPdf()
     {
         $query = Alumni::with('user', 'programStudi');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -281,7 +280,7 @@ class AlumniManagementController extends Controller
         }
 
         try {
-            $user = Auth::user();
+            $user = $this->authenticatedUser();
             if ($user?->role?->nama_role === 'Admin Fakultas') {
                 return response()->json(['message' => 'Admin Fakultas tidak memiliki izin untuk mengimpor data alumni.'], 403);
             }
@@ -313,7 +312,7 @@ class AlumniManagementController extends Controller
     // METHOD BARU: Untuk melihat detail satu orang alumni
     public function show($id)
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $query = Alumni::with(['programStudi', 'user']);
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();

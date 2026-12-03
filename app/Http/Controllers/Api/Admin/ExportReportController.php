@@ -8,7 +8,6 @@ use App\Models\PeriodeTracer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ExportReportController extends Controller
@@ -55,7 +54,7 @@ class ExportReportController extends Controller
             'prodi_id' => ['nullable', 'integer', 'exists:program_studi,id'],
         ]);
 
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $selectedProdiId = isset($filters['prodi_id']) ? (int) $filters['prodi_id'] : null;
 

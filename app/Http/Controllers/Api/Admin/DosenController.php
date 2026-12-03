@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Dosen;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 class DosenController extends Controller
@@ -14,7 +13,7 @@ class DosenController extends Controller
     public function index()
     {
         $query = Dosen::with('programStudi');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -39,7 +38,7 @@ class DosenController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         if ($user && ! $user->canAccessProgramStudi((int) $request->prodi_id)) {
             return response()->json(['message' => 'Anda hanya boleh menambah dosen pada program studi dalam cakupan Anda.'], 403);
         }
@@ -54,7 +53,7 @@ class DosenController extends Controller
     public function show($id)
     {
         $query = Dosen::with('programStudi');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -72,7 +71,7 @@ class DosenController extends Controller
     // METHOD BARU: Untuk mengubah data dosen
     public function update(Request $request, $id)
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $query = Dosen::query();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -111,7 +110,7 @@ class DosenController extends Controller
     // METHOD BARU: Untuk menghapus data dosen
     public function destroy($id)
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $query = Dosen::query();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {

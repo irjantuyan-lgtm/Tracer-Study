@@ -6,13 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\PeriodeTracer;
 use App\Models\Respons;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
 
 class PeriodeResponsController extends Controller
 {
     public function index(int $periode_id): JsonResponse
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $periodeQuery = PeriodeTracer::query()->whereKey($periode_id);
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();

@@ -10,7 +10,6 @@ use App\Models\Pertanyaan;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -137,7 +136,7 @@ class KuesionerController extends Controller
 
     private function authorizeInstrument(InstrumenTemplate $instrumen): ?JsonResponse
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         if ($user && $user->accessibleProgramStudiIds() !== null
             && ($instrumen->prodi_id === null
                 || ! $user->canAccessProgramStudi((int) $instrumen->prodi_id))) {

@@ -8,7 +8,6 @@ use App\Models\ProgramStudi;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
@@ -17,7 +16,7 @@ class ProgramStudiController extends Controller
     public function index(): JsonResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $query = ProgramStudi::query()->orderBy('nama_prodi');
 
@@ -31,7 +30,7 @@ class ProgramStudiController extends Controller
     public function store(Request $request): JsonResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         if ($user->role?->nama_role !== 'Superadmin') {
             return response()->json(['message' => 'Hanya Superadmin yang dapat membuat program studi.'], 403);
@@ -56,7 +55,7 @@ class ProgramStudiController extends Controller
     public function show(int $id): JsonResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $query = ProgramStudi::query();
@@ -75,7 +74,7 @@ class ProgramStudiController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         if ($user->role?->nama_role !== 'Superadmin') {
             return response()->json(['message' => 'Hanya Superadmin yang dapat mengubah program studi.'], 403);
@@ -105,7 +104,7 @@ class ProgramStudiController extends Controller
     public function destroy(int $id): JsonResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         if ($user->role?->nama_role !== 'Superadmin') {
             return response()->json(['message' => 'Hanya Superadmin yang dapat menghapus program studi.'], 403);

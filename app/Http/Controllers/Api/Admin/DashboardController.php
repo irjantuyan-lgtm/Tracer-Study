@@ -6,14 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Alumni;
 use App\Models\AuditLog;
 use App\Models\PeriodeTracer;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         $accessibleProgramIds = $user->accessibleProgramStudiIds();
         $activePeriods = PeriodeTracer::query()
             ->currentlyOpen()

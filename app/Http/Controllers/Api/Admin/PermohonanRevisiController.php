@@ -16,7 +16,7 @@ class PermohonanRevisiController extends Controller
     public function index()
     {
         $query = PermohonanRevisi::query()->with('respons.alumni');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {
@@ -46,7 +46,7 @@ class PermohonanRevisiController extends Controller
         }
 
         $query = PermohonanRevisi::query()->with('respons.alumni');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
         if ($accessibleProgramIds !== null) {

@@ -11,7 +11,6 @@ use App\Models\ProgramStudi;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +21,7 @@ class PeriodeTracerController extends Controller
     public function index()
     {
         $query = PeriodeTracer::with(['programStudi', 'instrumenSnapshot']);
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $this->applyProgramAccessScope($query, $user);
 
@@ -48,7 +47,7 @@ class PeriodeTracerController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
         if ($user && ! $user->canAccessProgramStudi((int) $request->prodi_id)) {
             return response()->json(['message' => 'Anda hanya boleh mengelola periode pada program studi dalam cakupan Anda.'], 403);
         }
@@ -107,7 +106,7 @@ class PeriodeTracerController extends Controller
     public function show($id)
     {
         $query = PeriodeTracer::with('instrumenSnapshot');
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $this->applyProgramAccessScope($query, $user);
 
@@ -130,7 +129,7 @@ class PeriodeTracerController extends Controller
         }
 
         $query = PeriodeTracer::query();
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $this->applyProgramAccessScope($query, $user);
 
@@ -168,7 +167,7 @@ class PeriodeTracerController extends Controller
     public function update(Request $request, $id)
     {
         $query = PeriodeTracer::query();
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $this->applyProgramAccessScope($query, $user);
 
@@ -237,7 +236,7 @@ class PeriodeTracerController extends Controller
     public function destroy($id)
     {
         $query = PeriodeTracer::query();
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $this->applyProgramAccessScope($query, $user);
 
