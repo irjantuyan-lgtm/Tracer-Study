@@ -79,6 +79,52 @@ class PasswordRecoveryTest extends TestCase
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
     }
 
+    public function test_reset_token_expires_after_five_minutes(): void
+    {
+        Notification::fake();
+        $user = $this->createUser('Alumni', 'alumni@example.test');
+        $requestedAt = now();
+        $this->travelTo($requestedAt);
+
+        $this->postJson('/api/forgot-password', ['email' => $user->email])->assertOk();
+        $token = Notification::sent($user, ResetPassword::class)->first()->token;
+        $this->travelTo($requestedAt->copy()->addMinutes(5)->addSecond());
+
+        $response = $this->postJson('/api/reset-password', [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonPath('message', 'Tautan reset tidak valid atau sudah kedaluwarsa.');
+        self::assertTrue(Hash::check('old-secure-password', $user->fresh()->password));
+    }
+
+    public function test_reset_token_remains_valid_before_five_minutes(): void
+    {
+        Notification::fake();
+        $user = $this->createUser('Alumni', 'alumni@example.test');
+        $requestedAt = now();
+        $this->travelTo($requestedAt);
+
+        $this->postJson('/api/forgot-password', ['email' => $user->email])->assertOk();
+        $token = Notification::sent($user, ResetPassword::class)->first()->token;
+        $this->travelTo($requestedAt->copy()->addMinutes(4)->addSeconds(59));
+
+        $response = $this->postJson('/api/reset-password', [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success');
+        self::assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+    }
+
     private function createUser(string $roleName, string $email): User
     {
         $role = Role::create(['nama_role' => $roleName]);

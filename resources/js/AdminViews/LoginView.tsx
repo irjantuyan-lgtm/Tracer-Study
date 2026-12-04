@@ -98,6 +98,8 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
     setError("");
     setForgotMessage("");
     setLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 30000);
 
     try {
       const response = await fetch("/api/forgot-password", {
@@ -107,6 +109,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
           Accept: "application/json",
         },
         body: JSON.stringify({ email: forgotEmail }),
+        signal: controller.signal,
       });
       const json = await response.json();
 
@@ -116,9 +119,14 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       }
 
       setForgotMessage(json.message || "Jika email terdaftar, tautan reset akan dikirim.");
-    } catch {
-      setError("Gagal terhubung ke server.");
+    } catch (error) {
+      setError(
+        error instanceof Error && error.name === "AbortError"
+          ? "Permintaan terlalu lama. Periksa koneksi SMTP lalu coba lagi."
+          : "Gagal terhubung ke server."
+      );
     } finally {
+      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   };
