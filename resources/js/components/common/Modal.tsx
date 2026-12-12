@@ -13,10 +13,17 @@ import { Icon } from "./Icon";
 import { Button } from "./Button";
 import { formatDateWita } from "../../utils";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage, apiRequest, apiRequestRaw, ApiError } from "../../services/api";
+import { fetchUserRoles } from "../../services/user";
 
 interface ProdiOption {
   id: number;
   nama_prodi: string;
+}
+
+interface UserRoleOption {
+  id: number;
+  nama_role: string;
 }
 
 export interface ModalProps {
@@ -151,6 +158,7 @@ export function Modal({
   const [dirName, setDirName] = useState("");
   const [dirCode, setDirCode] = useState("");
   const [dirJenjang, setDirJenjang] = useState("S1");
+  const [dirJabatan, setDirJabatan] = useState("");
   const [dirUnit, setDirUnit] = useState(pegawai?.unit_kerja || "");
   const [dirStatus, setDirStatus] = useState<PegawaiApiItem["status_pegawai"]>(
     pegawai?.status_pegawai || "Aktif",
@@ -159,16 +167,22 @@ export function Modal({
   // User state
   const [username, setUsername] = useState(userItem?.username || "");
   const [userRoleId, setUserRoleId] = useState(
-    userItem?.role_id ? String(userItem.role_id) : role === "faculty" ? "3" : "2",
+    userItem?.role_id ? String(userItem.role_id) : "",
   );
+  const [userRoles, setUserRoles] = useState<UserRoleOption[]>([]);
+  const [userRolesLoading, setUserRolesLoading] = useState(false);
   const [userIsActive, setUserIsActive] = useState(
-    userItem ? Boolean(userItem.is_active) : true,
+    userItem ? userItem.is_active === true || Number(userItem.is_active) === 1 : true,
   );
   const [userPassword, setUserPassword] = useState("");
   const [showUserPassword, setShowUserPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  const selectedUserRole = userRoles.find((item) => String(item.id) === userRoleId);
+  const isProgramAdminRole = selectedUserRole?.nama_role === "Admin Prodi";
 
   useEffect(() => {
     setFormError("");
@@ -205,6 +219,7 @@ export function Modal({
       if (directoryType === "lecturers") {
         setDirName(dosen?.nama_lengkap || "");
         setDirCode(dosen?.nidn || "");
+        setDirJabatan(dosen?.jabatan || "");
         setProdiId(dosen?.prodi_id ? String(dosen.prodi_id) : "");
       } else if (directoryType === "programs") {
         setDirName(prodi?.nama_prodi || "");
@@ -230,87 +245,111 @@ export function Modal({
       setImportFile(null);
     }
 
-    if (!needsProdi) return;
+    let active = true;
+    if (!needsProdi) return () => { active = false; };
 
-    const token = getAuthToken();
-    fetch("/api/program-studi", {
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-      .then((res) => res.json())
-    .then((json) => {
-      if (json.status === "success" && Array.isArray(json.data)) {
-        setProdiList(json.data);
-        const currentProdiId =
-          type === "alumni"
-            ? alumni?.prodi_id
-            : type === "questionnaire"
-              ? periode?.prodi_id
-              : dosen?.prodi_id;
-        if (!currentProdiId && json.data.length > 0 && !(type === "alumni" && role === "program")) {
-          setProdiId(String(json.data[0].id));
+    apiRequest<ProdiOption[]>("/api/program-studi")
+      .then(({ data }) => {
+        if (active && Array.isArray(data)) {
+          setProdiList(data);
+          const currentProdiId =
+            type === "alumni"
+              ? alumni?.prodi_id
+              : type === "questionnaire"
+                ? periode?.prodi_id
+                : dosen?.prodi_id;
+          if (!currentProdiId && data.length > 0 && !(type === "alumni" && role === "program")) {
+            setProdiId(String(data[0].id));
+          }
         }
-      }
-    })
-    .catch(() => { });
-    if (type === "alumni" && role === "program") {
-      fetch("/api/user", {
-        headers: {
-          Accept: "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
       })
-        .then((response) => response.json())
-        .then((json) => {
-          if (json.prodi_id) setProdiId(String(json.prodi_id));
+      .catch((loadError: unknown) => {
+        if (active) {
+          setFormError(loadError instanceof Error ? loadError.message : "Gagal memuat program studi.");
+        }
+      });
+    if (type === "alumni" && role === "program") {
+      apiRequestRaw<{ prodi_id?: number }>("/api/user")
+        .then((user) => {
+          if (active && user.prodi_id) setProdiId(String(user.prodi_id));
         })
-        .catch(() => { });
+        .catch((loadError: unknown) => {
+          if (active) {
+            setFormError(loadError instanceof Error ? loadError.message : "Gagal memuat data akun.");
+          }
+        });
     }
+    return () => { active = false; };
   }, [type, alumni, periode, dosen, pegawai, prodi, userItem, pertanyaan, directoryType, role]);
 
   useEffect(() => {
     if (type !== "user") return;
 
     setUsername(userItem?.username || "");
-    setUserRoleId(
-        userItem?.role_id ? String(userItem.role_id) : role === "faculty" ? "3" : "2",
-    );
-    setUserIsActive(userItem ? Boolean(userItem.is_active) : true);
+    setUserRoleId(userItem?.role_id ? String(userItem.role_id) : "");
+    setUserIsActive(userItem ? userItem.is_active === true || Number(userItem.is_active) === 1 : true);
     setUserPassword("");
     setProdiId(userItem?.prodi_id ? String(userItem.prodi_id) : "");
   }, [type, userItem, role]);
 
   useEffect(() => {
-    if (type !== "user" || userRoleId !== "3") return;
+    if (type !== "user") return;
+    let active = true;
 
-    const token = getAuthToken();
-    fetch("/api/program-studi", {
-        headers: {
-          Accept: "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-    })
-        .then(async (response) => {
-          const json = await response.json();
-          if (!response.ok || !Array.isArray(json.data)) {
-            throw new Error(json.message || "Gagal memuat program studi.");
+    setUserRolesLoading(true);
+    fetchUserRoles(role)
+      .then((availableRoles) => {
+        if (!active) return;
+        setUserRoles(availableRoles);
+        if (!userItem?.role_id) {
+          const preferredRole = availableRoles.find((item) =>
+            item.nama_role === (role === "faculty" ? "Admin Prodi" : "Admin Fakultas"),
+          );
+          if (preferredRole) setUserRoleId(String(preferredRole.id));
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setFormError(loadError instanceof Error ? loadError.message : "Gagal memuat role.");
+        }
+      })
+      .finally(() => {
+        if (active) setUserRolesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [type, role, userItem?.id]);
+
+  useEffect(() => {
+    if (type !== "user" || !isProgramAdminRole) return;
+    let active = true;
+
+    apiRequest<ProdiOption[]>("/api/program-studi")
+        .then(({ data }) => {
+          if (!active) return;
+          if (!Array.isArray(data)) {
+            throw new Error("Data program studi tidak valid.");
           }
-
-          setProdiList(json.data);
-          if (!userItem?.prodi_id && json.data.length > 0) {
-            setProdiId(String(json.data[0].id));
+          setProdiList(data);
+          if (!userItem?.prodi_id && data.length > 0) {
+            setProdiId(String(data[0].id));
           }
         })
         .catch((loadError: unknown) => {
-          setFormError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Gagal memuat program studi.",
-          );
+          if (active) {
+            setFormError(
+              loadError instanceof Error
+                ? loadError.message
+                : "Gagal memuat program studi.",
+            );
+          }
         });
-  }, [type, userRoleId, userItem?.prodi_id]);
+    return () => {
+      active = false;
+    };
+  }, [type, isProgramAdminRole, userItem?.prodi_id]);
 
 if (isOpen !== undefined && !isOpen) {
   return null;
@@ -390,7 +429,7 @@ const submit = async (e: FormEvent) => {
       });
       const json = await res.json();
       if (!res.ok) {
-        setFormError(extractError(json, "Gagal mengimpor data"));
+        setFormError(apiErrorMessage(res.status, extractError(json, ""), "Gagal mengimpor data"));
         return;
       }
       onSuccess?.();
@@ -470,7 +509,7 @@ const submit = async (e: FormEvent) => {
       });
       const json = await res.json();
       if (!res.ok) {
-        setFormError(extractError(json, "Gagal menyimpan periode kuesioner"));
+        setFormError(apiErrorMessage(res.status, extractError(json, ""), "Gagal menyimpan periode kuesioner"));
         return;
       }
       onSuccess?.();
@@ -489,6 +528,7 @@ const submit = async (e: FormEvent) => {
   if (type === "directory") {
     setSubmitting(true);
     setFormError("");
+    setFieldErrors({});
     try {
       let url = "";
       let method: "POST" | "PUT" = "POST";
@@ -502,6 +542,7 @@ const submit = async (e: FormEvent) => {
           prodi_id: Number(prodiId),
           nidn: dirCode,
           nama_lengkap: dirName,
+          jabatan: dirJabatan.trim() || null,
         };
       } else if (directoryType === "employees") {
         const isUpdate = Boolean(isEdit && pegawai);
@@ -524,21 +565,20 @@ const submit = async (e: FormEvent) => {
         };
       }
 
-      const res = await fetch(url, {
+      const result = await apiRequest<unknown>(url, {
         method,
-        headers: jsonHeaders,
         body: JSON.stringify(payload),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setFormError(extractError(json, "Gagal menyimpan data"));
-        return;
-      }
       onSuccess?.();
-      notify?.(json.message || `${title} berhasil disimpan`);
+      notify?.(result.message || `${title} berhasil disimpan`);
       handleClose();
-    } catch {
-      setFormError("Gagal terhubung ke server");
+    } catch (saveError: unknown) {
+      if (saveError instanceof ApiError) {
+        setFieldErrors(saveError.errors);
+        setFormError(saveError.message);
+      } else {
+        setFormError("Gagal terhubung ke server");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -551,33 +591,30 @@ const submit = async (e: FormEvent) => {
     setFormError("");
     try {
       const isUpdate = Boolean(isEdit && userItem);
+      if (isProgramAdminRole && !prodiId) {
+        setFormError("Program studi wajib dipilih untuk Admin Prodi.");
+        setSubmitting(false);
+        return;
+      }
       const url = isUpdate ? `/api/users/${userItem!.id}` : "/api/users";
       const payload: Record<string, unknown> = {
         username,
         role_id: Number(userRoleId),
         is_active: userIsActive,
+        prodi_id: isProgramAdminRole ? Number(prodiId) : null,
       };
-      if (userRoleId === "3") {
-        payload.prodi_id = Number(prodiId);
-      }
       if (userPassword.trim()) {
         payload.password = userPassword;
       }
-      const res = await fetch(url, {
+      const result = await apiRequest<unknown>(url, {
         method: isUpdate ? "PUT" : "POST",
-        headers: jsonHeaders,
         body: JSON.stringify(payload),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setFormError(extractError(json, "Gagal menyimpan user"));
-        return;
-      }
       onSuccess?.();
-      notify?.(json.message || `${title} berhasil disimpan`);
+      notify?.(result.message || `${title} berhasil disimpan`);
       handleClose();
-    } catch {
-      setFormError("Gagal terhubung ke server");
+    } catch (saveError: unknown) {
+      setFormError(saveError instanceof Error ? saveError.message : "Gagal terhubung ke server");
     } finally {
       setSubmitting(false);
     }
@@ -610,7 +647,7 @@ const submit = async (e: FormEvent) => {
       );
       const json = await response.json();
       if (!response.ok) {
-        setFormError(extractError(json, "Gagal menyimpan pertanyaan."));
+        setFormError(apiErrorMessage(response.status, extractError(json, ""), "Gagal menyimpan pertanyaan."));
         return;
       }
       onSuccess?.();
@@ -663,7 +700,7 @@ const submit = async (e: FormEvent) => {
 
     const json = await res.json();
     if (!res.ok) {
-      setFormError(extractError(json, "Gagal menyimpan data alumni"));
+      setFormError(apiErrorMessage(res.status, extractError(json, ""), "Gagal menyimpan data alumni"));
       return;
     }
 
@@ -749,28 +786,33 @@ return (
               <select
                 value={userRoleId}
                 onChange={(e) => setUserRoleId(e.target.value)}
+                required
+                disabled={userRolesLoading || userRoles.length === 0}
               >
-                {role === "super" && (
-                  <>
-                    <option value="2">Admin Fakultas</option>
-                    <option value="3">Admin Prodi</option>
-                  </>
-                )}
-                {role === "faculty" && <option value="3">Admin Prodi</option>}
+                <option value="">
+                  {userRolesLoading ? "Memuat role..." : userRoles.length === 0 ? "Role tidak tersedia" : "Pilih role"}
+                </option>
+                {userRoles.map((availableRole) => (
+                  <option key={availableRole.id} value={availableRole.id}>
+                    {availableRole.nama_role}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
-              Status
-              <select
-                value={userIsActive ? "1" : "0"}
-                onChange={(e) => setUserIsActive(e.target.value === "1")}
-              >
-                <option value="1">Aktif</option>
-                <option value="0">Nonaktif</option>
-              </select>
+              <span>Status akun</span>
+              <span className="form-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={userIsActive}
+                  onChange={(event) => setUserIsActive(event.target.checked)}
+                />
+                {userIsActive ? "Aktif" : "Nonaktif"}
+              </span>
             </label>
           </div>
-          {userRoleId === "3" && (
+          {isProgramAdminRole && (
             <label>
               Program studi Admin Prodi
               <select
@@ -892,24 +934,41 @@ return (
             </label>
           )}
           {directoryType === "lecturers" && (
-            <label>
-              Program Studi (Homebase)
-              <select
-                required
-                value={prodiId}
-                onChange={(e) => setProdiId(e.target.value)}
-              >
-                {prodiList.length === 0 ? (
-                  <option value="">Memuat program studi...</option>
-                ) : (
-                  prodiList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama_prodi}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
+            <>
+              <label>
+                Program Studi (Homebase)
+                <select
+                  required
+                  value={prodiId}
+                  onChange={(e) => setProdiId(e.target.value)}
+                >
+                  {prodiList.length === 0 ? (
+                    <option value="">Memuat program studi...</option>
+                  ) : (
+                    prodiList.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nama_prodi}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+              <label>
+                Jabatan (opsional)
+                <input
+                  value={dirJabatan}
+                  maxLength={100}
+                  onChange={(event) => {
+                    setDirJabatan(event.target.value);
+                    setFieldErrors((current) => ({ ...current, jabatan: [] }));
+                  }}
+                  placeholder="Kaprodi, Dekan, Sekretaris Prodi, Staf"
+                />
+                {fieldErrors.jabatan?.map((message) => (
+                  <small key={message} style={{ color: "#dc2626" }}>{message}</small>
+                ))}
+              </label>
+            </>
           )}
         </>
       ) : type === "alumni" ? (

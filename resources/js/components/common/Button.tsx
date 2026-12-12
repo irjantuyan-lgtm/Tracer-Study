@@ -10,6 +10,7 @@ export function Button({
   onClick,
   type = "button",
   className = "",
+  disabled = false,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
@@ -18,6 +19,7 @@ export function Button({
   onClick?: () => void;
   type?: "button" | "submit";
   className?: string;
+  disabled?: boolean;
 }) {
   const sizeClass = size === "sm" ? "btn-sm" : size === "lg" ? "btn-lg" : "";
   const variantClass = variant === "outline" ? "btn-secondary btn-outline" : `btn-${variant}`;
@@ -27,6 +29,7 @@ export function Button({
       type={type}
       className={`btn ${variantClass} ${sizeClass} ${className}`.trim()}
       onClick={onClick}
+      disabled={disabled}
     >
       {icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />}
       {children}

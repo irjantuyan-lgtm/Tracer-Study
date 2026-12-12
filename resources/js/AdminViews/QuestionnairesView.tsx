@@ -3,6 +3,8 @@ import { PeriodeApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
 import { formatDateWita } from "../utils";
 import { getAuthToken } from "../utils/auth";
+import { can } from "../utils/permissions";
+import { apiErrorMessage } from "../services/api";
 
 export function QuestionnairesView({
   openDetail,
@@ -24,6 +26,11 @@ export function QuestionnairesView({
   const [items, setItems] = useState<PeriodeApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const canCreate = can("periode.tambah", role);
+  const canUpdate = can("periode.ubah", role);
+  const canDelete = can("periode.hapus", role);
+  const canChangeStatus = can("periode.ubah_status", role);
+  const hasActions = canUpdate || canDelete || canChangeStatus;
 
   const fetchPeriodes = async () => {
     setLoading(true);
@@ -38,7 +45,7 @@ export function QuestionnairesView({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.message || "Gagal memuat data periode kuesioner");
+        setError(apiErrorMessage(res.status, json.message, "Gagal memuat data periode kuesioner"));
         return;
       }
       if (Array.isArray(json.data)) {
@@ -91,7 +98,7 @@ export function QuestionnairesView({
       });
       const json = await res.json();
       if (!res.ok) {
-        notify(json.message || "Gagal mengubah status periode");
+        notify(apiErrorMessage(res.status, json.message, "Gagal mengubah status periode"));
         return;
       }
       notify(json.message || `Status periode diubah menjadi ${newStatus}`);
@@ -116,7 +123,7 @@ export function QuestionnairesView({
       });
       const json = await res.json();
       if (!res.ok) {
-        notify(json.message || "Gagal menghapus periode");
+        notify(apiErrorMessage(res.status, json.message, "Gagal menghapus periode"));
         return;
       }
       notify(json.message || `${q.nama_periode} berhasil dihapus`);
@@ -137,13 +144,11 @@ export function QuestionnairesView({
             : "Kelola periode dan pertanyaan tracer study."
         }
         action={
-          role === "faculty" ? (
-            <b className="badge info large">Mode Lihat</b>
-          ) : (
+          canCreate ? (
             <Button icon="plus" onClick={openModal}>
               Buat Kuesioner
             </Button>
-          )
+          ) : undefined
         }
       />
       <section className="panel table-panel">
@@ -168,14 +173,14 @@ export function QuestionnairesView({
                 <th>Nama Kuesioner / Periode</th>
                 <th>Status</th>
                 <th>Rentang Waktu</th>
-                {role !== "faculty" && <th>Aksi</th>}
+                {hasActions && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td
-                    colSpan={role !== "faculty" ? 6 : 5}
+                    colSpan={hasActions ? 6 : 5}
                     style={{ textAlign: "center", padding: "24px" }}
                   >
                     Memuat data periode kuesioner...
@@ -184,7 +189,7 @@ export function QuestionnairesView({
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={role !== "faculty" ? 6 : 5}
+                    colSpan={hasActions ? 6 : 5}
                     style={{ textAlign: "center", padding: "24px", color: "#dc2626" }}
                   >
                     {error}
@@ -193,7 +198,7 @@ export function QuestionnairesView({
               ) : rows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={role !== "faculty" ? 6 : 5}
+                    colSpan={hasActions ? 6 : 5}
                     style={{ textAlign: "center", padding: "24px" }}
                   >
                     Belum ada periode kuesioner.
@@ -236,10 +241,10 @@ export function QuestionnairesView({
                     <td>
                       {q.tanggal_mulai} s/d {q.tanggal_selesai}
                     </td>
-                    {role !== "faculty" && (
+                    {hasActions && (
                       <td>
                         <div className="table-actions status-actions">
-                          <select
+                          {canChangeStatus && <select
                             aria-label={`Status ${q.nama_periode}`}
                             value={q.status}
                             disabled={q.status === "Ditutup"}
@@ -251,10 +256,10 @@ export function QuestionnairesView({
                             <option value="Aktif">Aktif</option>
                             <option value="Ditutup">Ditutup</option>
                             <option value="Diarsipkan">Diarsipkan</option>
-                          </select>
+                          </select>}
                           <TableActions
-                            onEdit={() => openEdit(q)}
-                            onDelete={() => handleDelete(q)}
+                            onEdit={canUpdate ? () => openEdit(q) : undefined}
+                            onDelete={canDelete ? () => handleDelete(q) : undefined}
                           />
                         </div>
                       </td>

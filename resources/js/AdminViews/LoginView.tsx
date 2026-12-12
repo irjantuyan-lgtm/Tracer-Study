@@ -7,6 +7,8 @@ import {
   storeAuthToken,
   storeRememberedLoginId,
 } from "../utils/auth";
+import { storePermissions } from "../utils/permissions";
+import { apiErrorMessage } from "../services/api";
 
 const campusPhoto = "/uhnsugriwa.png";
 
@@ -68,7 +70,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       const json = await response.json();
 
       if (!response.ok) {
-        setError(json.message || "Username/NIM atau password salah");
+        setError(apiErrorMessage(response.status, json.message, "Username atau password salah"));
         return;
       }
 
@@ -79,9 +81,20 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       }
 
       storeAuthToken(json.data.access_token, remember);
+      storePermissions(json.data.user?.permissions);
+      if (json.data.user?.id !== undefined && json.data.user?.id !== null) {
+        localStorage.setItem("user_id", String(json.data.user.id));
+      } else {
+        localStorage.removeItem("user_id");
+      }
       storeRememberedLoginId(actualRole === "alumni" ? "alumni" : "admin", loginId, remember);
       localStorage.setItem("role", actualRole);
       localStorage.setItem("portal", actualRole === "alumni" ? "alumni" : "admin");
+      if (json.data.user?.prodi_id) {
+        localStorage.setItem("user_prodi_id", String(json.data.user.prodi_id));
+      } else {
+        localStorage.removeItem("user_prodi_id");
+      }
       if (json.data.user?.alumni) {
         localStorage.setItem("alumni_data", JSON.stringify(json.data.user.alumni));
       }
@@ -114,7 +127,7 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
       const json = await response.json();
 
       if (!response.ok) {
-        setError(json.message || "Gagal mengirim permintaan reset kata sandi.");
+        setError(apiErrorMessage(response.status, json.message, "Gagal mengirim permintaan reset kata sandi."));
         return;
       }
 
@@ -209,14 +222,14 @@ export function LoginView({ onLogin }: { onLogin: (role: Role) => void }) {
 
             {/* username */}
             <label>
-              Email atau NIM
+              Email atau Username
               <input
                 required
                 name="username"
                 autoComplete="username"
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value)}
-                placeholder="Masukkan email atau NIM"
+                placeholder="Masukkan email atau Username"
               />
             </label>
 

@@ -3,6 +3,7 @@ import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { formatDateWita, formatTimeWita } from "../../utils";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 export function AlumniDashboardView({
   navigate,
@@ -48,7 +49,7 @@ export function AlumniDashboardView({
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) {
-          throw new Error(json.message || "Gagal memuat status kuesioner.");
+          throw new Error(apiErrorMessage(res.status, json.message, "Gagal memuat status kuesioner."));
         }
         return json;
       })

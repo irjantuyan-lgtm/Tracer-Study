@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Page, Role, ModalData, PeriodeApiItem, PertanyaanApiItem } from "./types";
 import { nav } from "./data";
 import { Button, Icon, Modal } from "./components/common";
@@ -22,7 +22,9 @@ import {
   UserManagementView,
   ActivityLogsView,
   SettingsView,
+  AccessRightsView,
 } from "./AdminViews";
+import { can, storePermissions } from "./utils/permissions";
 
 const validPages: Page[] = [
   "dashboard",
@@ -33,6 +35,7 @@ const validPages: Page[] = [
   "employees",
   "programs",
   "users",
+  "access",
   "logs",
   "settings",
 ];
@@ -82,6 +85,8 @@ export default function App() {
   const [userRefreshKey, setUserRefreshKey] = useState(0);
   const [toast, setToast] = useState("");
   const [authChecking, setAuthChecking] = useState(hasToken);
+  const [accessChangesPending, setAccessChangesPending] = useState(false);
+  const lastAcceptedPage = useRef<Page>(getPageFromHash());
 
   useEffect(() => {
     if (!hasToken) {
@@ -103,7 +108,11 @@ export default function App() {
         }
 
         if (!response.ok) {
-          throw new Error("Sesi login tidak dapat diverifikasi.");
+          throw new Error(
+            response.status === 403
+              ? "Anda tidak memiliki hak akses"
+              : "Sesi login tidak dapat diverifikasi.",
+          );
         }
 
         const json = await response.json();
@@ -115,6 +124,21 @@ export default function App() {
         }
 
         setRole(serverRole);
+        storePermissions(
+          json.permissions ?? json.user?.permissions ?? json.data?.user?.permissions,
+        );
+        const userId = json.id ?? json.user?.id ?? json.data?.user?.id;
+        if (userId !== undefined && userId !== null) {
+          localStorage.setItem("user_id", String(userId));
+        } else {
+          localStorage.removeItem("user_id");
+        }
+        const prodiId = json.prodi_id ?? json.user?.prodi_id ?? json.data?.user?.prodi_id;
+        if (prodiId) {
+          localStorage.setItem("user_prodi_id", String(prodiId));
+        } else {
+          localStorage.removeItem("user_prodi_id");
+        }
         setPortal(serverRole === "alumni" ? "alumni" : "admin");
         localStorage.setItem("role", serverRole);
         localStorage.setItem("portal", serverRole === "alumni" ? "alumni" : "admin");
@@ -122,31 +146,55 @@ export default function App() {
           localStorage.setItem("alumni_data", JSON.stringify(json.alumni));
         }
       })
-      .catch(() => {
+      .catch((sessionError: unknown) => {
         if (shouldClearSession) {
           clearAuthToken();
           localStorage.removeItem("role");
           localStorage.removeItem("portal");
           localStorage.removeItem("alumni_data");
+          localStorage.removeItem("permissions");
+          localStorage.removeItem("user_id");
+          localStorage.removeItem("user_prodi_id");
+          localStorage.removeItem("permissions");
+          localStorage.removeItem("user_id");
           setLoggedIn(false);
           setPortal("admin");
           setRole("super");
           return;
         }
 
-        notify("Tidak dapat memeriksa sesi. Token tetap tersimpan; periksa koneksi.");
+        notify(
+          sessionError instanceof Error && sessionError.message === "Anda tidak memiliki hak akses"
+            ? sessionError.message
+            : "Tidak dapat memeriksa sesi. Token tetap tersimpan; periksa koneksi.",
+        );
       })
       .finally(() => setAuthChecking(false));
   }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
-      setPage(getPageFromHash());
+      const nextPage = getPageFromHash();
+      if (
+        page === "access" &&
+        accessChangesPending &&
+        nextPage !== "access" &&
+        !window.confirm("Perubahan hak akses belum disimpan. Tinggalkan halaman ini?")
+      ) {
+        window.location.hash = `#/${lastAcceptedPage.current}`;
+        return;
+      }
+
+      if (page === "access" && nextPage !== "access") {
+        setAccessChangesPending(false);
+      }
+      setPage(nextPage);
+      lastAcceptedPage.current = nextPage;
       setDetailPeriod(null);
     };
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
+  }, [accessChangesPending, page]);
 
   const notify = (message: string) => {
     setToast(message);
@@ -158,11 +206,13 @@ export default function App() {
     localStorage.removeItem("role");
     localStorage.removeItem("portal");
     localStorage.removeItem("alumni_data");
+    localStorage.removeItem("user_prodi_id");
     localStorage.removeItem("alumni_active_page");
     setLoggedIn(false);
     setPortal("admin");
     setRole("super");
     setPage("dashboard");
+    setAccessChangesPending(false);
   };
 
   const logoutAdmin = async () => {
@@ -174,6 +224,14 @@ export default function App() {
   };
 
   const confirmLogout = () => {
+    if (
+      page === "access" &&
+      accessChangesPending &&
+      !window.confirm("Perubahan hak akses belum disimpan. Tetap keluar?")
+    ) {
+      setLogoutConfirmOpen(false);
+      return;
+    }
     setLogoutConfirmOpen(false);
     void logoutAdmin();
     window.location.hash = "";
@@ -183,7 +241,19 @@ export default function App() {
   };
 
   const changePage = (next: Page) => {
+    if (
+      page === "access" &&
+      accessChangesPending &&
+      next !== "access" &&
+      !window.confirm("Perubahan hak akses belum disimpan. Tinggalkan halaman ini?")
+    ) {
+      return;
+    }
+    if (page === "access" && next !== "access") {
+      setAccessChangesPending(false);
+    }
     setPage(next);
+    lastAcceptedPage.current = next;
     setDetailPeriod(null);
     if (window.location.hash !== `#/${next}`) {
       window.location.hash = `#/${next}`;
@@ -246,6 +316,22 @@ export default function App() {
   const title = detail
     ? "Detail Kuesioner"
     : nav.find((n) => n.id === page)?.label || "Dashboard";
+  const permissionByPage: Partial<Record<Page, string>> = {
+    dashboard: "dashboard.lihat",
+    alumni: "alumni.lihat",
+    questionnaires: "kuesioner.lihat",
+    report: "laporan.lihat",
+    lecturers: "dosen.lihat",
+    employees: "pegawai.lihat",
+    programs: "prodi.lihat",
+    users: "users.lihat",
+    logs: "log.lihat",
+    settings: "pengaturan.lihat",
+  };
+  const pagePermission = permissionByPage[page];
+  const pageAccessDenied =
+    (pagePermission !== undefined && !can(pagePermission, role)) ||
+    (page === "access" && role !== "super");
 
   return (
     <div className="app-shell">
@@ -264,6 +350,12 @@ export default function App() {
           role={role}
         />
         <main className="content">
+          {pageAccessDenied ? (
+            <section className="panel" style={{ padding: "24px" }} role="alert">
+              Anda tidak memiliki hak akses
+            </section>
+          ) : (
+            <>
           {page === "dashboard" && (
             <DashboardView navigate={changePage} role={role} />
           )}
@@ -390,7 +482,7 @@ export default function App() {
             />
           )}
 
-          {page === "users" && role !== "program" && (
+          {page === "users" && (
             <UserManagementView
               role={role}
               notify={notify}
@@ -416,6 +508,16 @@ export default function App() {
           {page === "logs" && <ActivityLogsView notify={notify} />}
 
           {page === "settings" && <SettingsView />}
+
+          {page === "access" && role === "super" && (
+            <AccessRightsView
+              onDirtyChange={setAccessChangesPending}
+              notify={notify}
+            />
+          )}
+
+            </>
+          )}
         </main>
       </div>
 

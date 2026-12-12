@@ -1,4 +1,5 @@
 import { Role } from "../types";
+import { clearPermissions } from "./permissions";
 
 const roleMap: Record<string, Role> = {
   Superadmin: "super",
@@ -54,6 +55,7 @@ export function storeAuthToken(token: string, remember: boolean): void {
 export function clearAuthToken(): void {
   localStorage.removeItem("token");
   sessionStorage.removeItem("token");
+  clearPermissions();
 }
 
 export async function revokeCurrentSession(): Promise<boolean> {

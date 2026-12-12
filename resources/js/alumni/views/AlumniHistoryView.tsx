@@ -3,6 +3,7 @@ import { AlumniPage, AlumniData } from "../types";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { formatDateTimeWita, formatDateWita } from "../../utils";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 interface HistoryResponse {
   id: number;
@@ -80,10 +81,10 @@ export function AlumniHistoryView({
         const statusJson = await statusResponse.json();
 
         if (!historyResponse.ok) {
-          throw new Error(historyJson.message || "Gagal memuat riwayat kuesioner.");
+          throw new Error(apiErrorMessage(historyResponse.status, historyJson.message, "Gagal memuat riwayat kuesioner."));
         }
         if (!statusResponse.ok) {
-          throw new Error(statusJson.message || "Gagal memuat periode aktif.");
+          throw new Error(apiErrorMessage(statusResponse.status, statusJson.message, "Gagal memuat periode aktif."));
         }
 
         setHistory(Array.isArray(historyJson.data) ? historyJson.data : []);

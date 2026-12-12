@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData, RiwayatPekerjaanItem } from "../types";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 interface ProfileFormData {
   namaLengkap: string;
@@ -140,7 +141,7 @@ export function AlumniProfileView({
         const validationMessage = json.errors
           ? Object.values(json.errors as Record<string, string[]>).flat()[0]
           : null;
-        throw new Error(validationMessage || json.message || "Gagal menyimpan profil.");
+        throw new Error(apiErrorMessage(response.status, validationMessage || json.message, "Gagal menyimpan profil."));
       }
 
       if (json.data) {
@@ -188,7 +189,7 @@ export function AlumniProfileView({
         const validationMessage = json.errors
           ? Object.values(json.errors as Record<string, string[]>).flat()[0]
           : null;
-        throw new Error(validationMessage || json.message || "Gagal menyimpan riwayat pekerjaan.");
+        throw new Error(apiErrorMessage(response.status, validationMessage || json.message, "Gagal menyimpan riwayat pekerjaan."));
       }
 
       setJobs((current) => [...current, json.data as RiwayatPekerjaanItem].sort(
@@ -228,7 +229,7 @@ export function AlumniProfileView({
       });
       const json = await response.json();
       if (!response.ok) {
-        throw new Error(json.message || "Gagal menghapus riwayat pekerjaan.");
+        throw new Error(apiErrorMessage(response.status, json.message, "Gagal menghapus riwayat pekerjaan."));
       }
 
       setJobs((current) => current.filter((item) => item.id !== job.id));

@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { apiErrorMessage } from "../services/api";
 
 export function PasswordResetView({
   token,
@@ -40,7 +41,7 @@ export function PasswordResetView({
         const firstValidationError = json.errors
           ? Object.values(json.errors as Record<string, string[]>).flat()[0]
           : null;
-        setError(firstValidationError || json.message || "Gagal mengatur ulang kata sandi.");
+        setError(apiErrorMessage(response.status, firstValidationError || json.message, "Gagal mengatur ulang kata sandi."));
         return;
       }
 

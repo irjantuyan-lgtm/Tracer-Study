@@ -39,6 +39,7 @@ export const nav: NavItem[] = [
   { id: "employees", label: "Data Pegawai", icon: "briefcase" },
   { id: "programs", label: "Data Prodi", icon: "building" },
   { id: "users", label: "Manajemen User", icon: "shield" },
+  { id: "access", label: "Hak Akses", icon: "shield" },
   { id: "logs", label: "Log Aktivitas", icon: "history" },
   { id: "settings", label: "Pengaturan", icon: "settings" },
 ];

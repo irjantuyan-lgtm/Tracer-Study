@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Role } from "../../types";
 import { roles } from "../../data";
 import { Icon } from "../common";
+import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 export interface HeaderProps {
   title: string;
@@ -22,6 +24,84 @@ export function Header({
 }: HeaderProps) {
   const [notificationOpen, setNotificationOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
+  const [revisionRequests, setRevisionRequests] = useState<any[]>([]);
+  const [revisionLoading, setRevisionLoading] = useState(false);
+  const [revisionError, setRevisionError] = useState("");
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
+
+  const loadRevisionRequests = async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setRevisionError("Sesi login tidak tersedia.");
+      return;
+    }
+
+    setRevisionLoading(true);
+    setRevisionError("");
+    try {
+      const response = await fetch("/api/permohonan-revisi", {
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        throw new Error(apiErrorMessage(response.status, json.message, "Gagal memuat notifikasi."));
+      }
+
+      setRevisionRequests(
+        Array.isArray(json.data)
+          ? json.data.filter((item: any) => item.status_permohonan === "Menunggu Tinjauan")
+          : [],
+      );
+    } catch (error) {
+      setRevisionError(error instanceof Error ? error.message : "Gagal memuat notifikasi.");
+    } finally {
+      setRevisionLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRevisionRequests();
+    const intervalId = window.setInterval(() => {
+      void loadRevisionRequests();
+    }, 30000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const reviewRevision = async (id: number, status: "Disetujui" | "Ditolak") => {
+    const token = getAuthToken();
+    if (!token) {
+      setRevisionError("Sesi login tidak tersedia.");
+      return;
+    }
+
+    setReviewingId(id);
+    setRevisionError("");
+    try {
+      const response = await fetch(`/api/permohonan-revisi/${id}/tinjau`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status_permohonan: status }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        throw new Error(apiErrorMessage(response.status, json.message, "Gagal memproses permohonan."));
+      }
+
+      setRevisionRequests((items) => items.filter((item) => item.id !== id));
+      await loadRevisionRequests();
+    } catch (error) {
+      setRevisionError(error instanceof Error ? error.message : "Gagal memproses permohonan.");
+    } finally {
+      setReviewingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!notificationOpen) {
@@ -112,11 +192,64 @@ export function Header({
             onClick={() => setNotificationOpen((open) => !open)}
           >
             <Icon name="bell" />
+            {revisionRequests.length > 0 && (
+              <span className="notification-badge" aria-label={`${revisionRequests.length} notifikasi baru`}>
+                {revisionRequests.length > 99 ? "99+" : revisionRequests.length}
+              </span>
+            )}
           </button>
           {notificationOpen && (
-            <div className="header-notification-popover" id="header-notifications" role="status">
-              <strong>Notifikasi</strong>
-              <p>Belum ada notifikasi baru.</p>
+            <div className="header-notification-popover" id="header-notifications" role="dialog" aria-label="Notifikasi">
+              <div className="notification-heading">
+                <strong>Notifikasi</strong>
+                {revisionRequests.length > 0 && (
+                  <span>{revisionRequests.length} menunggu</span>
+                )}
+              </div>
+              {revisionLoading && revisionRequests.length === 0 ? (
+                <p role="status">Memuat notifikasi...</p>
+              ) : revisionError ? (
+                <p role="alert">{revisionError}</p>
+              ) : revisionRequests.length === 0 ? (
+                <p role="status">Belum ada permohonan revisi baru.</p>
+              ) : (
+                <div className="notification-list">
+                  {revisionRequests.map((item: any) => {
+                    const alumni = item.respons?.alumni;
+                    const period = item.respons?.periode;
+                    return (
+                      <article className="notification-item" key={item.id}>
+                        <div className="notification-item-title">
+                          <b>{alumni?.nama_lengkap || "Alumni"}</b>
+                          <span>{alumni?.nim || "-"}</span>
+                        </div>
+                        {period?.nama_periode && (
+                          <small>{period.nama_periode}</small>
+                        )}
+                        <p>{item.alasan_perubahan}</p>
+                        <div className="notification-actions">
+                          <button
+                            type="button"
+                            className="notification-reject"
+                            disabled={reviewingId === item.id}
+                            onClick={() => void reviewRevision(item.id, "Ditolak")}
+                          >
+                            Tolak
+                          </button>
+                          <button
+                            type="button"
+                            className="notification-approve"
+                            disabled={reviewingId === item.id}
+                            onClick={() => void reviewRevision(item.id, "Disetujui")}
+                          >
+                            {reviewingId === item.id ? "Memproses..." : "Setujui"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

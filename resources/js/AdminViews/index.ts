@@ -8,3 +8,4 @@ export * from "./DirectoryView";
 export * from "./UserManagementView";
 export * from "./ActivityLogsView";
 export * from "./SettingsView";
+export * from "./AccessRightsView";

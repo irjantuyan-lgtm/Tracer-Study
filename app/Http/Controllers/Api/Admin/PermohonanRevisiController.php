@@ -15,7 +15,11 @@ class PermohonanRevisiController extends Controller
     // Fungsi untuk Admin melihat daftar permohonan revisi yang masuk
     public function index()
     {
-        $query = PermohonanRevisi::query()->with('respons.alumni');
+        $query = PermohonanRevisi::query()->with([
+            'respons.alumni',
+            'respons.periode',
+            'reviewer',
+        ]);
         $user = $this->authenticatedUser();
 
         $accessibleProgramIds = $user?->accessibleProgramStudiIds();
@@ -25,12 +29,18 @@ class PermohonanRevisiController extends Controller
             });
         }
 
-        $data = $query->get();
+        $data = $query
+            ->orderByDesc('waktu_pengajuan')
+            ->get();
+        $pendingCount = $data
+            ->where('status_permohonan', 'Menunggu Tinjauan')
+            ->count();
 
         return response()->json([
             'status' => 'success',
             'message' => 'Berhasil mengambil daftar permohonan revisi alumni',
             'data' => $data,
+            'pending_count' => $pendingCount,
         ], 200);
     }
 

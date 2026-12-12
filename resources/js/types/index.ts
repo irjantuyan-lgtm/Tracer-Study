@@ -7,6 +7,7 @@ export type Page =
   | "employees"
   | "programs"
   | "users"
+  | "access"
   | "logs"
   | "settings";
 
@@ -124,8 +125,36 @@ export interface PertanyaanApiItem {
 export interface DosenApiItem {
   id: number;
   prodi_id: number;
-  nidn: string;
+  nidn?: string | null;
+  nuptk?: string | null;
+  nip?: string | null;
   nama_lengkap: string;
+  jabatan?: string | null;
+  gelar_depan?: string | null;
+  gelar_belakang?: string | null;
+  nik?: string | null;
+  jenis_kelamin?: string | null;
+  tempat_lahir?: string | null;
+  tanggal_lahir?: string | null;
+  agama?: string | null;
+  foto?: string | null;
+  foto_profil?: string | null;
+  alamat?: string | null;
+  rt?: string | null;
+  rw?: string | null;
+  kelurahan?: string | null;
+  kecamatan?: string | null;
+  kota_kabupaten?: string | null;
+  provinsi?: string | null;
+  kode_pos?: string | null;
+  email?: string | null;
+  no_telepon?: string | null;
+  status_kepegawaian?: string | null;
+  pangkat_golongan?: string | null;
+  pendidikan_terakhir?: string | null;
+  status_dosen?: string | null;
+  unit_kerja?: string | null;
+  status_pegawai?: string | null;
   program_studi?: {
     id: number;
     nama_prodi: string;
@@ -134,9 +163,16 @@ export interface DosenApiItem {
 
 export interface PegawaiApiItem {
   id: number;
-  nip: string;
+  nip?: string | null;
+  nidn?: string | null;
+  nuptk?: string | null;
   nama_lengkap: string;
-  unit_kerja: string;
+  prodi_id?: number | null;
+  unit_kerja?: string | null;
+  jabatan?: string | null;
+  email?: string | null;
+  no_telepon?: string | null;
+  [field: string]: unknown;
   status_pegawai: "Aktif" | "Non-Aktif";
 }
 
@@ -150,6 +186,8 @@ export interface ProdiApiItem {
 export interface UserApiItem {
   id: number;
   username: string;
+  nama?: string | null;
+  jabatan?: string | null;
   role_id: number;
   prodi_id?: number | null;
   is_active: boolean | number;
@@ -157,6 +195,7 @@ export interface UserApiItem {
     id: number;
     nama_prodi: string;
   } | null;
+  prodi?: string | { id?: number; nama_prodi?: string } | null;
   role?: {
     id: number;
     nama_role: string;

@@ -3,6 +3,8 @@ import { PeriodeApiItem, PertanyaanApiItem, Role } from "../types";
 import { PageIntro, Button, TableActions, Icon } from "../components/common";
 import { formatDateTimeWita, formatDateWita } from "../utils";
 import { getAuthToken } from "../utils/auth";
+import { can } from "../utils/permissions";
+import { apiErrorMessage } from "../services/api";
 
 interface SubmittedResponse {
   id: number;
@@ -67,6 +69,11 @@ export function QuestionnaireDetailView({
   periode: PeriodeApiItem;
   refreshKey?: number;
 }) {
+  const canCreateQuestions = can("kuesioner.tambah", role);
+  const canImportQuestions = can("kuesioner.import", role);
+  const canUpdateQuestions = can("kuesioner.ubah", role);
+  const canDeleteQuestions = can("kuesioner.hapus", role);
+  const hasQuestionActions = canUpdateQuestions || canDeleteQuestions;
   const [tab, setTab] = useState("questions");
   const [questions, setQuestions] = useState<PertanyaanApiItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +103,7 @@ export function QuestionnaireDetailView({
       });
       const json = await response.json();
       if (!response.ok) {
-        setError(json.message || "Gagal memuat pertanyaan kuesioner.");
+        setError(apiErrorMessage(response.status, json.message, "Gagal memuat pertanyaan kuesioner."));
         return;
       }
       setQuestions(Array.isArray(json.data) ? json.data : []);
@@ -131,7 +138,7 @@ export function QuestionnaireDetailView({
         );
         const json = await response.json();
         if (!response.ok) {
-          throw new Error(json.message || "Gagal memuat jawaban alumni.");
+          throw new Error(apiErrorMessage(response.status, json.message, "Gagal memuat jawaban alumni."));
         }
 
         if (active) {
@@ -171,7 +178,7 @@ export function QuestionnaireDetailView({
       });
       const json = await response.json();
       if (!response.ok) {
-        notify(json.message || "Gagal menghapus pertanyaan.");
+        notify(apiErrorMessage(response.status, json.message, "Gagal menghapus pertanyaan."));
         return;
       }
       notify(json.message || "Pertanyaan berhasil dihapus.");
@@ -190,7 +197,23 @@ export function QuestionnaireDetailView({
         eyebrow="DETAIL KUESIONER"
         title={periode.nama_periode}
         description={`${periode.tahun_periode} · ${periode.program_studi?.nama_prodi || `Prodi #${periode.prodi_id}`}`}
-        action={<b className={`badge ${periode.status === "Aktif" ? "success" : "info"} large`}>{periode.status}</b>}
+        action={
+          <div className="action-row page-intro-actions">
+            <b className={`badge ${periode.status === "Aktif" ? "success" : "info"} large`}>{periode.status}</b>
+            {tab === "questions" && (
+              <>
+                {canImportQuestions && (
+                  <Button variant="secondary" icon="upload" onClick={() => openImport(periode.instrumen_snapshot_id)}>
+                    Import Excel
+                  </Button>
+                )}
+                {canCreateQuestions && (
+                  <Button icon="plus" onClick={openModal}>Tambah Pertanyaan</Button>
+                )}
+              </>
+            )}
+          </div>
+        }
       />
       <div className="tabs">
         <button
@@ -252,18 +275,6 @@ export function QuestionnaireDetailView({
               <h2>Daftar Pertanyaan</h2>
               <p>Susun pertanyaan sesuai kebutuhan tracer study.</p>
             </div>
-            {role === "faculty" ? (
-              <b className="badge info large">Mode Lihat</b>
-            ) : (
-              <div className="action-row">
-                <Button variant="secondary" icon="upload" onClick={() => openImport(periode.instrumen_snapshot_id)}>
-                  Import Excel
-                </Button>
-                <Button icon="plus" onClick={openModal}>
-                  Tambah Pertanyaan
-                </Button>
-              </div>
-            )}
           </div>
           <div className="table-scroll">
             <table>
@@ -273,16 +284,16 @@ export function QuestionnaireDetailView({
                   <th>Jenis</th>
                   <th>Pertanyaan</th>
                   <th>Wajib</th>
-                  {role !== "faculty" && <th>Aksi</th>}
+                  {hasQuestionActions && <th>Aksi</th>}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={role === "faculty" ? 4 : 5}>Memuat pertanyaan...</td></tr>
+                  <tr><td colSpan={hasQuestionActions ? 5 : 4}>Memuat pertanyaan...</td></tr>
                 ) : error ? (
-                  <tr><td colSpan={role === "faculty" ? 4 : 5}>{error}</td></tr>
+                  <tr><td colSpan={hasQuestionActions ? 5 : 4}>{error}</td></tr>
                 ) : questions.length === 0 ? (
-                  <tr><td colSpan={role === "faculty" ? 4 : 5}>Belum ada pertanyaan.</td></tr>
+                  <tr><td colSpan={hasQuestionActions ? 5 : 4}>Belum ada pertanyaan.</td></tr>
                 ) : questions.map((question) => (
                   <tr key={question.id}>
                     <td>{String(question.urutan).padStart(2, "0")}</td>
@@ -295,11 +306,11 @@ export function QuestionnaireDetailView({
                         {question.is_wajib ? "Ya" : "Tidak"}
                       </span>
                     </td>
-                    {role !== "faculty" && (
+                    {hasQuestionActions && (
                       <td>
                         <TableActions
-                          onEdit={() => openEdit(question)}
-                          onDelete={() => deleteQuestion(question)}
+                          onEdit={canUpdateQuestions ? () => openEdit(question) : undefined}
+                          onDelete={canDeleteQuestions ? () => deleteQuestion(question) : undefined}
                         />
                       </td>
                     )}

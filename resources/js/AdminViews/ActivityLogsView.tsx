@@ -3,8 +3,11 @@ import { AuditLogApiItem } from "../types";
 import { PageIntro, Button, Toolbar } from "../components/common";
 import { formatDateTimeWita } from "../utils";
 import { getAuthToken } from "../utils/auth";
+import { can } from "../utils/permissions";
+import { apiErrorMessage } from "../services/api";
 
 export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
+  const canExport = can("log.export");
   const [search, setSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [logs, setLogs] = useState<AuditLogApiItem[]>([]);
@@ -25,7 +28,7 @@ export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
         });
         const json = await res.json();
         if (!res.ok) {
-          setError(json.message || "Gagal memuat log aktivitas");
+          setError(apiErrorMessage(res.status, json.message, "Gagal memuat log aktivitas"));
           return;
         }
         if (Array.isArray(json.data)) {
@@ -95,9 +98,11 @@ export function ActivityLogsView({ notify }: { notify: (s: string) => void }) {
         title="Log Aktivitas"
         description="Pantau seluruh perubahan dan aktivitas pengguna di dalam sistem."
         action={
-          <Button variant="secondary" icon="download" onClick={exportCsv}>
-            Ekspor Log
-          </Button>
+          canExport ? (
+            <Button variant="secondary" icon="download" onClick={exportCsv}>
+              Ekspor Log
+            </Button>
+          ) : undefined
         }
       />
       <section className="panel table-panel">

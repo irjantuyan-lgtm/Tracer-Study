@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 export function AlumniSettingsView({
   alumni,
@@ -151,9 +152,13 @@ export function AlumniSettingsView({
 
       if (!res.ok) {
         const errorMsg =
-          json?.message ||
+          apiErrorMessage(
+            res.status,
+            json?.message ||
           (json?.errors && Object.values(json.errors as Record<string, string[]>).flat()[0]) ||
-          "Gagal mengubah kata sandi.";
+              "",
+            "Gagal mengubah kata sandi.",
+          );
         setPwdError(errorMsg);
         return;
       }

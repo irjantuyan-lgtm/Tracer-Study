@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { DosenApiItem, PegawaiApiItem, ProdiApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
+import { ConfirmDeleteModal } from "../components/common/ConfirmDeleteModal";
+import { StaffFormModal } from "../components/common/StaffFormModal";
+import { StaffImportModal } from "../components/common/StaffImportModal";
 import { getAuthToken } from "../utils/auth";
+import { can } from "../utils/permissions";
+import { apiErrorMessage, apiRequest } from "../services/api";
+import { deleteDosen, downloadDosenTemplate, listDosen, StaffEntity } from "../services/dosen";
 
 export function DirectoryView({
   type,
@@ -33,6 +39,11 @@ export function DirectoryView({
   const [savingProgramScope, setSavingProgramScope] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [staffModal, setStaffModal] = useState<{ entity: StaffEntity; profile?: DosenApiItem | PegawaiApiItem } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [templateLoading, setTemplateLoading] = useState(false);
+  const [detailProfile, setDetailProfile] = useState<DosenApiItem | PegawaiApiItem | null>(null);
+  const [deleteProfile, setDeleteProfile] = useState<{ id: number; name: string; entity: StaffEntity | "programs" } | null>(null);
 
   const meta = {
     lecturers: {
@@ -58,9 +69,18 @@ export function DirectoryView({
     },
   }[type];
 
-  const readOnly = role === "faculty" || (type === "programs" && role === "program");
+  const resource = type === "lecturers" ? "dosen" : type === "employees" ? "pegawai" : "prodi";
+  const canCreate = can(`${resource}.tambah`, role);
+  const canUpdate = can(`${resource}.ubah`, role);
+  const canDelete = can(`${resource}.hapus`, role);
+  const canExport = can(`${resource}.export`, role);
+  const canImport = type === "lecturers" && can("dosen.impor", role);
+  const readOnly = type === "programs" && role === "program";
   const canManageProgramScope = role === "faculty" && type === "programs";
-  const hasActions = !readOnly || canManageProgramScope;
+  const canRemoveProgramScope = canManageProgramScope && canDelete;
+  const hasActions = type !== "programs" || (!readOnly && (canUpdate || canDelete)) ||
+    (canManageProgramScope && (canCreate || canRemoveProgramScope));
+  const columnCount = (type === "programs" ? 5 : 7) + Number(hasActions);
 
   const fetchData = async () => {
     setLoading(true);
@@ -75,6 +95,11 @@ export function DirectoryView({
             : canManageProgramScope
               ? "/api/admin-fakultas/program-studi"
               : "/api/program-studi";
+      if (type === "lecturers") {
+        setDosenList(await listDosen());
+        return;
+      }
+
       const res = await fetch(endpoint, {
         headers: {
           Accept: "application/json",
@@ -83,23 +108,37 @@ export function DirectoryView({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.message || `Gagal memuat ${meta.title.toLowerCase()}`);
+        setError(apiErrorMessage(res.status, json.message, `Gagal memuat ${meta.title.toLowerCase()}`));
         return;
       }
       if (canManageProgramScope && json.data && !Array.isArray(json.data)) {
         setProdiList(Array.isArray(json.data.assigned) ? json.data.assigned : []);
         setAvailableProdiList(Array.isArray(json.data.available) ? json.data.available : []);
       } else if (Array.isArray(json.data)) {
-        if (type === "lecturers") setDosenList(json.data);
-        else if (type === "employees") setPegawaiList(json.data);
+        if (type === "employees") setPegawaiList(json.data);
         else setProdiList(json.data);
       }
-    } catch {
-      setError("Gagal terhubung ke server");
+    } catch (loadError: unknown) {
+      setError(loadError instanceof Error ? loadError.message : "Gagal terhubung ke server");
     } finally {
       setLoading(false);
     }
   };
+
+  function staffProgramLabel(staff: DosenApiItem | PegawaiApiItem): string {
+    const program = staff.program_studi;
+    if (program && typeof program === "object" && "nama_prodi" in program && typeof program.nama_prodi === "string") {
+      return program.nama_prodi;
+    }
+    const prodiId = staff.prodi_id;
+    return typeof prodiId === "number" ? `Prodi #${prodiId}` : "-";
+  }
+
+  function staffPhotoUrl(staff: DosenApiItem | PegawaiApiItem): string {
+    const photo = Object.entries(staff).find(([field]) => field === "foto" || field === "foto_profil")?.[1];
+    if (typeof photo !== "string" || !photo) return "";
+    return photo.startsWith("http") ? photo : `/${photo.replace(/^\/+/, "")}`;
+  }
 
   useEffect(() => {
     fetchData();
@@ -130,33 +169,48 @@ export function DirectoryView({
     );
   }, [pegawaiList, search]);
 
-  const handleDelete = async (id: number, label: string) => {
-    if (!window.confirm(`Hapus data "${label}" secara permanen?`)) return;
+  const handleDelete = async (): Promise<boolean> => {
+    if (!deleteProfile) return false;
     try {
-      const token = getAuthToken();
-      const endpoint =
-        type === "lecturers"
-          ? `/api/dosen/${id}`
-          : type === "employees"
-            ? `/api/pegawai/${id}`
-            : `/api/program-studi/${id}`;
-      const res = await fetch(endpoint, {
-        method: "DELETE",
-        headers: {
-          Accept: "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        notify(json.message || `Gagal menghapus ${label}`);
-        return;
-      }
-      notify(json.message || `${label} berhasil dihapus`);
-      fetchData();
-    } catch {
-      notify("Gagal terhubung ke server");
+      const { id, name, entity } = deleteProfile;
+      const result = entity === "lecturers"
+        ? { message: await deleteDosen(id) }
+        : await apiRequest<unknown>(
+          entity === "employees" ? `/api/pegawai/${id}` : `/api/program-studi/${id}`,
+          { method: "DELETE" },
+        );
+      notify(result.message || "Data berhasil dihapus");
+      await fetchData();
+      return true;
+    } catch (error: unknown) {
+      notify(error instanceof Error ? error.message : "Gagal terhubung ke server");
+      return false;
     }
+  };
+
+  const handleDownloadTemplate = async () => {
+    setTemplateLoading(true);
+    try {
+      const blob = await downloadDosenTemplate();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Template_Data_Dosen_Pegawai.xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (downloadError: unknown) {
+      notify(downloadError instanceof Error ? downloadError.message : "Gagal mengunduh template.");
+    } finally {
+      setTemplateLoading(false);
+    }
+  };
+
+  const openStaffForm = (entity: StaffEntity, profile?: DosenApiItem | PegawaiApiItem) => {
+    setStaffModal({ entity, profile });
+  };
+
+  const openDelete = (id: number, name: string, entity: StaffEntity | "programs") => {
+    setDeleteProfile({ id, name, entity });
   };
 
   const handleSaveProgramScope = async () => {
@@ -179,7 +233,7 @@ export function DirectoryView({
       });
       const json = await response.json();
       if (!response.ok) {
-        notify(json.message || "Gagal menambahkan program studi.");
+        notify(apiErrorMessage(response.status, json.message, "Gagal menambahkan program studi."));
         return;
       }
 
@@ -210,7 +264,7 @@ export function DirectoryView({
       });
       const json = await response.json();
       if (!response.ok) {
-        notify(json.message || "Gagal mengeluarkan program studi.");
+        notify(apiErrorMessage(response.status, json.message, "Gagal mengeluarkan program studi."));
         return;
       }
 
@@ -226,10 +280,11 @@ export function DirectoryView({
     let csvBody: string[][] = [];
 
     if (type === "lecturers") {
-      header = ["Nama", "NIDN", "Program Studi"];
+      header = ["Nama", "NIDN", "Jabatan", "Program Studi"];
       csvBody = filteredDosen.map((d) => [
         d.nama_lengkap,
-        d.nidn,
+        d.nidn || "",
+        d.jabatan || "",
         d.program_studi?.nama_prodi || `Prodi #${d.prodi_id}`,
       ]);
     } else if (type === "programs") {
@@ -239,9 +294,9 @@ export function DirectoryView({
       header = ["Nama", "NIP Pegawai", "Unit Kerja", "Status"];
       csvBody = employeeRows.map((employee) => [
         employee.nama_lengkap,
-        employee.nip,
-        employee.unit_kerja,
-        employee.status_pegawai,
+        employee.nip || "",
+        employee.unit_kerja || "",
+        employee.status_pegawai || "",
       ]);
     }
 
@@ -271,6 +326,8 @@ export function DirectoryView({
       : type === "programs"
         ? filteredProdi.length
         : employeeRows.length;
+  const showPageActions =
+    type === "programs" || type === "lecturers" || canCreate || canImport || canExport;
 
   return (
     <>
@@ -284,21 +341,46 @@ export function DirectoryView({
             ? `${meta.description} Anda memiliki akses lihat saja.`
             : meta.description
         }
-        action={
-          canManageProgramScope ? (
-            <Button icon="plus" onClick={() => setShowProgramPicker((open) => !open)}>
-              Tambah Prodi
-            </Button>
-          ) : readOnly ? (
-            <b className="badge info large">Mode Lihat</b>
-          ) : (
-            <Button icon="plus" onClick={openModal}>
-              Tambah Data
-            </Button>
-          )
-        }
+        action={showPageActions ? (
+          <div className="action-row page-intro-actions">
+            {type === "programs" ? (
+              canManageProgramScope && canCreate ? (
+                <Button icon="plus" onClick={() => setShowProgramPicker((open) => !open)}>
+                  Tambah Prodi
+                </Button>
+              ) : canCreate ? (
+                <Button icon="plus" onClick={openModal}>Tambah Data</Button>
+              ) : (
+                <b className="badge info large">Mode Lihat</b>
+              )
+            ) : (
+              <>
+                {type === "lecturers" && (
+                  <Button variant="secondary" icon="download" disabled={templateLoading} onClick={() => void handleDownloadTemplate()}>
+                    {templateLoading ? "Mengunduh..." : "Unduh Template"}
+                  </Button>
+                )}
+                {canImport && (
+                  <Button variant="secondary" icon="upload" onClick={() => setImportOpen(true)}>
+                    Impor Data
+                  </Button>
+                )}
+                {canCreate && (
+                  <Button icon="plus" onClick={() => openStaffForm(type, undefined)}>
+                    Tambah
+                  </Button>
+                )}
+              </>
+            )}
+            {canExport && (
+              <Button variant="secondary" icon="download" onClick={handleExportCsv}>
+                Ekspor
+              </Button>
+            )}
+          </div>
+        ) : undefined}
       />
-      {canManageProgramScope && showProgramPicker && (
+      {canManageProgramScope && canCreate && showProgramPicker && (
         <section className="panel" style={{ marginBottom: "20px", padding: "20px" }}>
           <h3 style={{ marginTop: 0 }}>Pilih prodi dari daftar master</h3>
           {availableProdiList.length === 0 ? (
@@ -341,19 +423,18 @@ export function DirectoryView({
         </section>
       )}
       <section className="panel table-panel">
-        <Toolbar search={search} setSearch={setSearch}>
-          <Button variant="secondary" icon="download" onClick={handleExportCsv}>
-            Ekspor
-          </Button>
-        </Toolbar>
+        <Toolbar search={search} setSearch={setSearch} />
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
                 <th>No</th>
                 <th>{type === "programs" ? "Nama Program Studi" : "Nama"}</th>
-                <th>{meta.id}</th>
-                <th>{meta.unit}</th>
+                <th>{type === "lecturers" ? "NIDN" : type === "employees" ? "NIDN/NIP" : meta.id}</th>
+                {type !== "programs" && <th>Prodi</th>}
+                {type !== "programs" && <th>Jabatan</th>}
+                {type === "programs" && <th>{meta.unit}</th>}
+                {type !== "programs" && <th>Kontak</th>}
                 <th>Status</th>
                 {hasActions && <th>Aksi</th>}
               </tr>
@@ -361,14 +442,14 @@ export function DirectoryView({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={hasActions ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={columnCount} style={{ textAlign: "center", padding: "24px" }}>
                     Memuat {meta.title.toLowerCase()}...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={hasActions ? 6 : 5}
+                    colSpan={columnCount}
                     style={{ textAlign: "center", padding: "24px", color: "#dc2626" }}
                   >
                     {error}
@@ -376,7 +457,7 @@ export function DirectoryView({
                 </tr>
               ) : totalCount === 0 ? (
                 <tr>
-                  <td colSpan={hasActions ? 6 : 5} style={{ textAlign: "center", padding: "24px" }}>
+                  <td colSpan={columnCount} style={{ textAlign: "center", padding: "24px" }}>
                     Belum ada data.
                   </td>
                 </tr>
@@ -389,14 +470,17 @@ export function DirectoryView({
                     </td>
                     <td>{d.nidn}</td>
                     <td>{d.program_studi?.nama_prodi || `Prodi #${d.prodi_id}`}</td>
+                    <td>{d.jabatan || "-"}</td>
+                    <td>{d.email || d.no_telepon || "-"}</td>
                     <td>
-                      <b className="badge success">Aktif</b>
+                      <b className={`badge ${d.status_dosen === "Non-Aktif" ? "danger" : "success"}`}>{d.status_dosen || "Aktif"}</b>
                     </td>
-                    {!readOnly && (
+                    {hasActions && (
                       <td>
                         <TableActions
-                          onEdit={() => openEdit({ dosen: d, name: d.nama_lengkap })}
-                          onDelete={() => handleDelete(d.id, d.nama_lengkap)}
+                          onDetail={() => setDetailProfile(d)}
+                          onEdit={canUpdate ? () => openStaffForm("lecturers", d) : undefined}
+                          onDelete={canDelete ? () => openDelete(d.id, d.nama_lengkap, "lecturers") : undefined}
                         />
                       </td>
                     )}
@@ -417,16 +501,18 @@ export function DirectoryView({
                     {hasActions && (
                       <td>
                         {canManageProgramScope ? (
+                          canRemoveProgramScope ? (
                           <Button
                             variant="danger"
                             onClick={() => handleRemoveProgramScope(p)}
                           >
                             Keluarkan
                           </Button>
+                          ) : null
                         ) : (
                           <TableActions
-                            onEdit={() => openEdit({ prodi: p, name: p.nama_prodi })}
-                            onDelete={() => handleDelete(p.id, p.nama_prodi)}
+                            onEdit={canUpdate ? () => openEdit({ prodi: p, name: p.nama_prodi }) : undefined}
+                            onDelete={canDelete ? () => openDelete(p.id, p.nama_prodi, "programs") : undefined}
                           />
                         )}
                       </td>
@@ -440,18 +526,21 @@ export function DirectoryView({
                     <td>
                       <strong>{employee.nama_lengkap}</strong>
                     </td>
-                    <td>{employee.nip}</td>
-                    <td>{employee.unit_kerja}</td>
+                    <td>{employee.nidn || employee.nip || "-"}</td>
+                    <td>{staffProgramLabel(employee) === "-" ? employee.unit_kerja || "-" : staffProgramLabel(employee)}</td>
+                    <td>{employee.jabatan || "-"}</td>
+                    <td>{employee.email || employee.no_telepon || "-"}</td>
                     <td>
                       <b className={`badge ${employee.status_pegawai === "Aktif" ? "success" : "info"}`}>
                         {employee.status_pegawai}
                       </b>
                     </td>
-                    {!readOnly && (
+                    {hasActions && (
                       <td>
                         <TableActions
-                          onEdit={() => openEdit({ pegawai: employee, name: employee.nama_lengkap })}
-                          onDelete={() => handleDelete(employee.id, employee.nama_lengkap)}
+                          onDetail={() => setDetailProfile(employee)}
+                          onEdit={canUpdate ? () => openStaffForm("employees", employee) : undefined}
+                          onDelete={canDelete ? () => openDelete(employee.id, employee.nama_lengkap, "employees") : undefined}
                         />
                       </td>
                     )}
@@ -472,6 +561,58 @@ export function DirectoryView({
           </div>
         </div>
       </section>
+      {staffModal && (
+        <StaffFormModal
+          entity={staffModal.entity}
+          profile={staffModal.profile}
+          role={role}
+          notify={notify}
+          onClose={() => setStaffModal(null)}
+          onSaved={() => { void fetchData(); }}
+        />
+      )}
+      {importOpen && (
+        <StaffImportModal
+          onClose={() => setImportOpen(false)}
+          onImported={() => { void fetchData(); }}
+          notify={notify}
+        />
+      )}
+      {detailProfile && (
+        <div className="modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDetailProfile(null);
+        }}>
+          <section className="modal staff-detail-modal" role="dialog" aria-modal="true" aria-labelledby="staff-detail-title">
+            <header className="modal-head">
+              <div><p className="eyebrow">PROFIL LENGKAP</p><h2 id="staff-detail-title">{detailProfile.nama_lengkap}</h2></div>
+              <button type="button" aria-label="Tutup detail" onClick={() => setDetailProfile(null)}><span aria-hidden="true">×</span></button>
+            </header>
+            <div className="modal-body-scroll">
+              {staffPhotoUrl(detailProfile) && <img className="staff-photo-preview" src={staffPhotoUrl(detailProfile)} alt={`Foto ${detailProfile.nama_lengkap}`} />}
+              <dl className="staff-detail-grid">
+                {Object.entries(detailProfile).filter(([key, value]) =>
+                  key !== "id" && key !== "program_studi" && key !== "foto" && key !== "foto_profil" &&
+                  value !== null && value !== undefined && value !== "",
+                ).map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{key.replace(/_/g, " ")}</dt>
+                    <dd>{typeof value === "object" ? "-" : String(value)}</dd>
+                  </div>
+                ))}
+                <div><dt>Program studi</dt><dd>{staffProgramLabel(detailProfile)}</dd></div>
+              </dl>
+            </div>
+            <footer className="modal-footer"><Button variant="secondary" onClick={() => setDetailProfile(null)}>Tutup</Button></footer>
+          </section>
+        </div>
+      )}
+      {deleteProfile && (
+        <ConfirmDeleteModal
+          itemName={deleteProfile.name}
+          onClose={() => setDeleteProfile(null)}
+          onConfirm={handleDelete}
+        />
+      )}
     </>
   );
 }

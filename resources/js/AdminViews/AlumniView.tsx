@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlumniApiItem, Role } from "../types";
 import { PageIntro, Button, Toolbar, TableActions } from "../components/common";
+import { ConfirmDeleteModal } from "../components/common/ConfirmDeleteModal";
 import { getAuthToken } from "../utils/auth";
+import { can } from "../utils/permissions";
+import { apiErrorMessage } from "../services/api";
 
 export function AlumniView({
   notify,
@@ -18,13 +21,19 @@ export function AlumniView({
   role: Role;
   refreshKey?: number;
 }) {
-  const canEdit = role !== "faculty";
+  const canAdd = can("alumni.tambah", role);
+  const canImportData = can("alumni.import", role);
+  const canUpdate = can("alumni.ubah", role);
+  const canDelete = can("alumni.hapus", role);
+  const canExport = can("alumni.export", role);
+  const canEdit = canUpdate || canDelete;
   const [alumniList, setAlumniList] = useState<AlumniApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [program, setProgram] = useState("Semua Prodi");
   const [year, setYear] = useState("Semua Tahun");
+  const [deleteItem, setDeleteItem] = useState<AlumniApiItem | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,7 +51,7 @@ export function AlumniView({
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) {
-          throw new Error(json.message || "Gagal memuat data alumni");
+          throw new Error(apiErrorMessage(res.status, json.message, "Gagal memuat data alumni"));
         }
         return json;
       })
@@ -62,14 +71,11 @@ export function AlumniView({
     return () => controller.abort();
   }, [refreshKey]);
 
-  const handleDelete = async (item: AlumniApiItem) => {
-    if (!window.confirm(`Hapus data alumni "${item.nama_lengkap}"?`)) {
-      return;
-    }
-
+  const handleDelete = async (): Promise<boolean> => {
+    if (!deleteItem) return false;
     const token = getAuthToken();
     try {
-      const res = await fetch(`/api/alumni/${item.id}`, {
+      const res = await fetch(`/api/alumni/${deleteItem.id}`, {
         method: "DELETE",
         headers: {
           Accept: "application/json",
@@ -77,14 +83,16 @@ export function AlumniView({
         },
       });
       const json = await res.json();
-      if (!res.ok) {
-        notify(json.message || "Gagal menghapus data alumni");
-        return;
+      if (!res.ok || json.status === "error") {
+        notify(apiErrorMessage(res.status, json.message, "Gagal menghapus data alumni"));
+        return false;
       }
-      setAlumniList((prev) => prev.filter((a) => a.id !== item.id));
-      notify(json.message || `${item.nama_lengkap} berhasil dihapus`);
+      setAlumniList((prev) => prev.filter((a) => a.id !== deleteItem.id));
+      notify(json.message || "Data berhasil dihapus");
+      return true;
     } catch {
       notify("Gagal terhubung ke server");
+      return false;
     }
   };
 
@@ -99,7 +107,7 @@ export function AlumniView({
         },
       });
       if (!res.ok) {
-        notify("Gagal mengunduh file");
+        notify(apiErrorMessage(res.status, "", "Gagal mengunduh file"));
         return;
       }
       const blob = await res.blob();
@@ -157,18 +165,21 @@ export function AlumniView({
             : "Lihat profil, foto, status, dan riwayat alumni fakultas."
         }
         action={
-          canEdit ? (
+          canAdd || canImportData || canExport ? (
             <div className="action-row">
-              <Button variant="secondary" icon="upload" onClick={openImport}>
-                Import Excel
-              </Button>
-              <Button icon="plus" onClick={openModal}>
-                Tambah Alumni
-              </Button>
+              {canImportData && (
+                <Button variant="secondary" icon="upload" onClick={openImport}>
+                  Import Excel
+                </Button>
+              )}
+              {canExport && (
+                <Button variant="secondary" icon="download" onClick={handleEkspor}>
+                  Ekspor
+                </Button>
+              )}
+              {canAdd && <Button icon="plus" onClick={openModal}>Tambah Alumni</Button>}
             </div>
-          ) : (
-            <b className="badge info large">Mode Lihat</b>
-          )
+          ) : undefined
         }
       />
       <section className="panel table-panel">
@@ -187,13 +198,6 @@ export function AlumniView({
               </option>
             ))}
           </select>
-          <Button
-            variant="secondary"
-            icon="download"
-            onClick={handleEkspor}
-          >
-            Ekspor
-          </Button>
         </Toolbar>
         <div className="table-scroll">
           <table>
@@ -287,8 +291,8 @@ export function AlumniView({
                       {canEdit && (
                         <td>
                           <TableActions
-                            onEdit={() => openEdit(a)}
-                            onDelete={() => handleDelete(a)}
+                            onEdit={canUpdate ? () => openEdit(a) : undefined}
+                            onDelete={canDelete ? () => setDeleteItem(a) : undefined}
                           />
                         </td>
                       )}
@@ -315,6 +319,14 @@ export function AlumniView({
           </div>
         </div>
       </section>
+      {deleteItem && (
+        <ConfirmDeleteModal
+          itemName={deleteItem.nama_lengkap}
+          itemType="Data alumni"
+          onClose={() => setDeleteItem(null)}
+          onConfirm={handleDelete}
+        />
+      )}
     </>
   );
 }

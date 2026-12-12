@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlumniIcon } from "../components/AlumniIcon";
 import { AlumniData } from "../types";
 import { getAuthToken } from "../../utils/auth";
+import { apiErrorMessage } from "../../services/api";
 
 interface QuestionnaireQuestion {
   id: number;
@@ -56,10 +57,10 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
         const questionsJson = await questionsResponse.json();
 
         if (!statusResponse.ok) {
-          throw new Error(statusJson.message || "Gagal memuat status kuesioner.");
+          throw new Error(apiErrorMessage(statusResponse.status, statusJson.message, "Gagal memuat status kuesioner."));
         }
         if (!questionsResponse.ok) {
-          throw new Error(questionsJson.message || "Belum ada kuesioner aktif untuk program studi Anda.");
+          throw new Error(apiErrorMessage(questionsResponse.status, questionsJson.message, "Belum ada kuesioner aktif untuk program studi Anda."));
         }
 
         const loadedQuestions = Array.isArray(questionsJson.data)
@@ -157,7 +158,7 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
       const json = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(json.message || "Gagal mengirim kuesioner.");
+        setErrorMessage(apiErrorMessage(response.status, json.message, "Gagal mengirim kuesioner."));
         return;
       }
 
@@ -197,7 +198,7 @@ export function AlumniQuestionnaireForm({ alumni }: { alumni?: AlumniData | null
       const json = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(json.message || "Gagal mengajukan revisi.");
+        setErrorMessage(apiErrorMessage(response.status, json.message, "Gagal mengajukan revisi."));
         return;
       }
 

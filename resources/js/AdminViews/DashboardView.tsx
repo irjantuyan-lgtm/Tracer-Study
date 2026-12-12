@@ -4,6 +4,7 @@ import { roles } from "../data";
 import { Icon, StatCard } from "../components/common";
 import { formatDateTimeWita } from "../utils";
 import { getAuthToken } from "../utils/auth";
+import { apiErrorMessage } from "../services/api";
 
 interface DashboardStats {
   periode_aktif: string;
@@ -54,7 +55,7 @@ export function DashboardView({
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) {
-          throw new Error(json.message || "Gagal memuat statistik dashboard");
+          throw new Error(apiErrorMessage(res.status, json.message, "Gagal memuat statistik dashboard"));
         }
         return json;
       })
