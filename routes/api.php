@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AccessRightsController;
 use App\Http\Controllers\Api\Admin\AdminFakultasProgramStudiController;
 use App\Http\Controllers\Api\Admin\AlumniManagementController;
 use App\Http\Controllers\Api\Admin\AuditLogController;
@@ -48,7 +49,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/ubah-password', [PasswordResetController::class, 'ubahPassword']);
     Route::get('/user', function (Request $request) {
-        return $request->user()->load(['role', 'programStudi', 'dosen', 'alumni.programStudi', 'alumni.riwayatPekerjaan']);
+        $user = $request->user()->load(['role', 'programStudi', 'dosen', 'alumni.programStudi', 'alumni.riwayatPekerjaan']);
+        $user->setAttribute('permissions', $user->permissionNames());
+
+        return $user;
     });
 
     // ==========================================
@@ -56,13 +60,28 @@ Route::middleware('auth:sanctum')->group(function () {
     // ==========================================
     Route::middleware('role:Superadmin')->group(function () {
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        Route::get('/admin/hak-akses', [AccessRightsController::class, 'index'])
+            ->name('admin.hak-akses.index');
+        Route::put('/admin/hak-akses/{roleId}', [AccessRightsController::class, 'update'])
+            ->whereNumber('roleId')
+            ->name('admin.hak-akses.update');
     });
 
-    Route::middleware('role:Superadmin,Admin Fakultas')->group(function () {
+    Route::middleware(['role:Superadmin,Admin Fakultas', 'permission'])->group(function () {
+        Route::get('/users/export', [UserController::class, 'export'])
+            ->name('users.export');
+        Route::post('/users/import-row', [UserController::class, 'importRow'])
+            ->name('users.import');
+        Route::put('/users/{id}/status', [UserController::class, 'updateStatus'])
+            ->whereNumber('id')
+            ->name('users.status');
+        Route::put('/users/{id}/reset-password', [UserController::class, 'resetPassword'])
+            ->whereNumber('id')
+            ->name('users.reset-password');
         Route::apiResource('users', UserController::class);
     });
 
-    Route::middleware('role:Admin Fakultas')->prefix('admin-fakultas')->name('admin-fakultas.')->group(function () {
+    Route::middleware(['role:Admin Fakultas', 'permission'])->prefix('admin-fakultas')->name('admin-fakultas.')->group(function () {
         Route::get('/program-studi', [AdminFakultasProgramStudiController::class, 'index'])
             ->name('program-studi.index');
         Route::post('/program-studi', [AdminFakultasProgramStudiController::class, 'store'])
@@ -74,7 +93,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // ==========================================
     // C. AREA ADMIN (Superadmin, Admin Fakultas, Admin Prodi)
     // ==========================================
-    Route::middleware('role:Superadmin,Admin Fakultas,Admin Prodi')->group(function () {
+    Route::middleware(['role:Superadmin,Admin Fakultas,Admin Prodi', 'permission'])->group(function () {
 
         // --- Dashboard & Laporan ---
         Route::get('/dashboard/statistik', [DashboardController::class, 'index']);
@@ -109,7 +128,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // ==========================================
     // D. KHUSUS ALUMNI
     // ==========================================
-    Route::middleware('role:Alumni')->group(function () {
+    Route::middleware(['role:Alumni', 'permission'])->group(function () {
 
         Route::get('/alumni/settings', [AlumniSettingsController::class, 'show']);
         Route::put('/alumni/settings', [AlumniSettingsController::class, 'update']);
@@ -133,7 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/alumni/kuesioner/ajukan-revisi', [PengajuanRevisiController::class, 'ajukanRevisi']);
     });
 
-    Route::middleware('role:Superadmin,Admin Fakultas,Admin Prodi')->group(function () {
+    Route::middleware(['role:Superadmin,Admin Fakultas,Admin Prodi', 'permission'])->group(function () {
         Route::apiResource('alumni', AlumniManagementController::class);
     });
 });

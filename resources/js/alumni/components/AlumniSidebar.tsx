@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlumniPage, AlumniNavItem } from "../types";
+import { can } from "../../utils/permissions";
 import { AlumniIcon } from "./AlumniIcon";
 import { AlumniLogo } from "./AlumniLogo";
 
@@ -10,6 +11,14 @@ export const navItems: AlumniNavItem[] = [
   { id: "history", label: "Riwayat", icon: "clock" },
   { id: "settings", label: "Pengaturan", icon: "settings" },
 ];
+
+const pagePermissions: Record<AlumniPage, string> = {
+  dashboard: "dashboard.lihat",
+  profile: "alumni.profil.lihat",
+  questionnaire: "alumni.kuesioner.lihat",
+  history: "alumni.kuesioner.riwayat",
+  settings: "alumni.pengaturan.lihat",
+};
 
 export function AlumniSidebar({
   page,
@@ -25,6 +34,7 @@ export function AlumniSidebar({
   onLogout: () => void;
 }) {
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const visibleNavItems = navItems.filter((item) => can(pagePermissions[item.id]));
 
   return (
     <>
@@ -48,7 +58,7 @@ export function AlumniSidebar({
         </div>
         <div className="nav-label">MENU UTAMA</div>
         <nav>
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <button
               key={item.id}
               className={`nav-item ${page === item.id ? "active" : ""}`}

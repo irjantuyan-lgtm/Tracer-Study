@@ -42,6 +42,19 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class);
     }
 
+    /**
+     * @return list<string>
+     */
+    public function permissionNames(): array
+    {
+        return $this->role?->permissionNames() ?? [];
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return $this->role?->hasPermission($permission) ?? false;
+    }
+
     public function programStudi()
     {
         return $this->belongsTo(ProgramStudi::class, 'prodi_id');

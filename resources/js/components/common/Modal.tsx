@@ -600,10 +600,10 @@ const submit = async (e: FormEvent) => {
       const payload: Record<string, unknown> = {
         username,
         role_id: Number(userRoleId),
-        is_active: userIsActive,
         prodi_id: isProgramAdminRole ? Number(prodiId) : null,
       };
-      if (userPassword.trim()) {
+      if (!isUpdate) {
+        payload.is_active = userIsActive;
         payload.password = userPassword;
       }
       const result = await apiRequest<unknown>(url, {
@@ -799,18 +799,20 @@ return (
                 ))}
               </select>
             </label>
-            <label>
-              <span>Status akun</span>
-              <span className="form-switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={userIsActive}
-                  onChange={(event) => setUserIsActive(event.target.checked)}
-                />
-                {userIsActive ? "Aktif" : "Nonaktif"}
-              </span>
-            </label>
+            {!isEdit && (
+              <label>
+                <span>Status akun awal</span>
+                <span className="form-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={userIsActive}
+                    onChange={(event) => setUserIsActive(event.target.checked)}
+                  />
+                  {userIsActive ? "Aktif" : "Nonaktif"}
+                </span>
+              </label>
+            )}
           </div>
           {isProgramAdminRole && (
             <label>
@@ -832,23 +834,25 @@ return (
               </select>
             </label>
           )}
-          <label>
-            {isEdit ? "Password baru (kosongkan jika tidak diubah)" : "Password"}
-            <div className="password-field">
-              <input
-                required={!isEdit}
-                type={showUserPassword ? "text" : "password"}
-                minLength={6}
-                value={userPassword}
-                onChange={(e) => setUserPassword(e.target.value)}
-                placeholder={isEdit ? "Kosongkan jika tetap" : "Minimal 6 karakter"}
-              />
-              <PasswordVisibilityButton
-                visible={showUserPassword}
-                onToggle={() => setShowUserPassword((visible) => !visible)}
-              />
-            </div>
-          </label>
+          {!isEdit && (
+            <label>
+              Password awal
+              <div className="password-field">
+                <input
+                  required
+                  type={showUserPassword ? "text" : "password"}
+                  minLength={6}
+                  value={userPassword}
+                  onChange={(e) => setUserPassword(e.target.value)}
+                  placeholder="Minimal 6 karakter"
+                />
+                <PasswordVisibilityButton
+                  visible={showUserPassword}
+                  onToggle={() => setShowUserPassword((visible) => !visible)}
+                />
+              </div>
+            </label>
+          )}
         </>
       ) : type === "directory" ? (
         <>

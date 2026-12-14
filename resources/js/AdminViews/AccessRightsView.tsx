@@ -18,6 +18,7 @@ interface AccessRightsData {
   roles: AccessRole[];
   permissions: Permission[];
   matriks: Record<string, number[]>;
+  terkunci: Record<string, number[]>;
 }
 
 type Matrix = Record<string, number[]>;
@@ -42,6 +43,7 @@ export function AccessRightsView({
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [savedMatrix, setSavedMatrix] = useState<Matrix>({});
   const [matrix, setMatrix] = useState<Matrix>({});
+  const [lockedMatrix, setLockedMatrix] = useState<Matrix>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -81,12 +83,13 @@ export function AccessRightsView({
         setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
         setSavedMatrix(receivedMatrix);
         setMatrix(receivedMatrix);
+        setLockedMatrix(data.terkunci || {});
       })
       .catch((loadError: unknown) => {
         if (active) {
           setError(
             loadError instanceof ApiError && loadError.status === 404
-              ? "Pengaturan hak akses belum tersedia karena route GET /api/admin/hak-akses belum didaftarkan di backend."
+              ? "Endpoint hak akses tidak ditemukan. Pastikan backend sudah diperbarui."
               : loadError instanceof Error
                 ? loadError.message
                 : "Gagal memuat hak akses.",
@@ -108,6 +111,7 @@ export function AccessRightsView({
   };
 
   const togglePermission = (roleId: number, permissionId: number, checked: boolean) => {
+    if ((lockedMatrix[String(roleId)] || []).includes(permissionId)) return;
     const currentIds = matrix[String(roleId)] || [];
     updateRolePermissions(
       roleId,
@@ -118,7 +122,10 @@ export function AccessRightsView({
   };
 
   const toggleGroup = (roleId: number, groupPermissions: Permission[], checked: boolean) => {
-    const groupIds = groupPermissions.map((permission) => permission.id);
+    const lockedIds = lockedMatrix[String(roleId)] || [];
+    const groupIds = groupPermissions
+      .filter((permission) => !lockedIds.includes(permission.id))
+      .map((permission) => permission.id);
     const currentIds = matrix[String(roleId)] || [];
     updateRolePermissions(
       roleId,
@@ -129,9 +136,10 @@ export function AccessRightsView({
   };
 
   const toggleRole = (roleId: number, checked: boolean) => {
+    const lockedIds = lockedMatrix[String(roleId)] || [];
     updateRolePermissions(
       roleId,
-      checked ? permissions.map((permission) => permission.id) : [],
+      checked ? permissions.filter((permission) => !lockedIds.includes(permission.id)).map((permission) => permission.id) : [],
     );
   };
 
@@ -227,15 +235,24 @@ export function AccessRightsView({
                         <div style={{ display: "grid", gap: "8px", justifyItems: "center" }}>
                           <span>{role.nama_role}</span>
                           <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                            <input
-                              type="checkbox"
-                              aria-label={`Pilih semua hak untuk ${role.nama_role}`}
-                              checked={superRoleIds.has(role.id) || permissions.every((permission) =>
-                                (matrix[String(role.id)] || []).includes(permission.id),
-                              )}
-                              disabled={saving || superRoleIds.has(role.id)}
-                              onChange={(event) => toggleRole(role.id, event.target.checked)}
-                            />
+                            {(() => {
+                              const lockedIds = lockedMatrix[String(role.id)] || [];
+                              const editablePermissions = permissions.filter((permission) => !lockedIds.includes(permission.id));
+                              return (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Pilih semua hak untuk ${role.nama_role}`}
+                                  checked={superRoleIds.has(role.id) || (
+                                    editablePermissions.length > 0 &&
+                                    editablePermissions.every((permission) =>
+                                      (matrix[String(role.id)] || []).includes(permission.id),
+                                    )
+                                  )}
+                                  disabled={saving || superRoleIds.has(role.id) || editablePermissions.length === 0}
+                                  onChange={(event) => toggleRole(role.id, event.target.checked)}
+                                />
+                              );
+                            })()}
                             <small>Pilih semua</small>
                           </label>
                         </div>
@@ -253,6 +270,7 @@ export function AccessRightsView({
                         permissions={groupPermissions}
                         roles={roles}
                         matrix={matrix}
+                        lockedMatrix={lockedMatrix}
                         superRoleIds={superRoleIds}
                         saving={saving}
                         onToggleGroup={toggleGroup}
@@ -283,6 +301,7 @@ function FragmentGroup({
   permissions,
   roles,
   matrix,
+  lockedMatrix,
   superRoleIds,
   saving,
   onToggleGroup,
@@ -292,6 +311,7 @@ function FragmentGroup({
   permissions: Permission[];
   roles: AccessRole[];
   matrix: Matrix;
+  lockedMatrix: Matrix;
   superRoleIds: Set<number>;
   saving: boolean;
   onToggleGroup: (roleId: number, permissions: Permission[], checked: boolean) => void;
@@ -303,7 +323,10 @@ function FragmentGroup({
         <th>{group}</th>
         {roles.map((role) => {
           const permissionIds = matrix[String(role.id)] || [];
-          const checked = permissions.every((permission) => permissionIds.includes(permission.id));
+          const lockedIds = lockedMatrix[String(role.id)] || [];
+          const editablePermissions = permissions.filter((permission) => !lockedIds.includes(permission.id));
+          const checked = editablePermissions.length > 0 &&
+            editablePermissions.every((permission) => permissionIds.includes(permission.id));
           return (
             <th key={role.id}>
               <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
@@ -311,7 +334,7 @@ function FragmentGroup({
                   type="checkbox"
                   aria-label={`Pilih semua ${group} untuk ${role.nama_role}`}
                   checked={superRoleIds.has(role.id) || checked}
-                  disabled={saving || superRoleIds.has(role.id)}
+                  disabled={saving || superRoleIds.has(role.id) || editablePermissions.length === 0}
                   onChange={(event) => onToggleGroup(role.id, permissions, event.target.checked)}
                 />
                 <small>Pilih grup</small>
@@ -326,19 +349,22 @@ function FragmentGroup({
             <strong>{permission.label}</strong>
             <div className="muted">{permission.nama_permission}</div>
           </td>
-          {roles.map((role) => (
-            <td key={role.id} style={{ textAlign: "center" }}>
-              <input
-                type="checkbox"
-                aria-label={`${permission.label} — ${role.nama_role}`}
-                checked={superRoleIds.has(role.id) || (matrix[String(role.id)] || []).includes(permission.id)}
-                disabled={saving || superRoleIds.has(role.id)}
-                onChange={(event) =>
-                  onTogglePermission(role.id, permission.id, event.target.checked)
-                }
-              />
-            </td>
-          ))}
+          {roles.map((role) => {
+            const locked = (lockedMatrix[String(role.id)] || []).includes(permission.id);
+            return (
+              <td key={role.id} style={{ textAlign: "center" }}>
+                <input
+                  type="checkbox"
+                  aria-label={`${permission.label} — ${role.nama_role}`}
+                  checked={superRoleIds.has(role.id) || (matrix[String(role.id)] || []).includes(permission.id)}
+                  disabled={saving || superRoleIds.has(role.id) || locked}
+                  onChange={(event) =>
+                    onTogglePermission(role.id, permission.id, event.target.checked)
+                  }
+                />
+              </td>
+            );
+          })}
         </tr>
       ))}
     </>

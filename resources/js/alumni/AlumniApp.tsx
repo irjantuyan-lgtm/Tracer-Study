@@ -9,6 +9,7 @@ import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
 import { Button, Modal } from "../components/common";
 import { clearAuthToken, getAuthToken, revokeCurrentSession } from "../utils/auth";
+import { can } from "../utils/permissions";
 import "./alumni.css";
 
 export interface AlumniAppProps {
@@ -22,6 +23,14 @@ const validAlumniPages: AlumniPage[] = [
   "history",
   "settings",
 ];
+
+const pagePermissions: Record<AlumniPage, string> = {
+  dashboard: "dashboard.lihat",
+  profile: "alumni.profil.lihat",
+  questionnaire: "alumni.kuesioner.lihat",
+  history: "alumni.kuesioner.riwayat",
+  settings: "alumni.pengaturan.lihat",
+};
 
 function getAlumniPage(): AlumniPage {
   if (typeof window === "undefined") return "dashboard";
@@ -102,6 +111,7 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
     () => navItems.find((item) => item.id === page)?.label ?? "Dashboard",
     [page]
   );
+  const pageAccessDenied = !can(pagePermissions[page], "alumni");
 
   const handleLogout = async () => {
     const revoked = await revokeCurrentSession();
@@ -138,19 +148,27 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
             onMenu={() => setMenuOpen(true)}
             alumni={alumni}
           />
-          {page === "dashboard" && (
-            <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
+          {pageAccessDenied ? (
+            <section className="panel" role="alert">
+              Anda tidak memiliki hak akses untuk halaman ini.
+            </section>
+          ) : (
+            <>
+              {page === "dashboard" && (
+                <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
+              )}
+              {page === "profile" && (
+                <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
+              )}
+              {page === "questionnaire" && (
+                <AlumniQuestionnaireForm alumni={alumni} />
+              )}
+              {page === "history" && (
+                <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
+              )}
+              {page === "settings" && <AlumniSettingsView alumni={alumni} />}
+            </>
           )}
-          {page === "profile" && (
-            <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
-          )}
-          {page === "questionnaire" && (
-            <AlumniQuestionnaireForm alumni={alumni} />
-          )}
-          {page === "history" && (
-            <AlumniHistoryView navigate={handlePageChange} alumni={alumni} />
-          )}
-          {page === "settings" && <AlumniSettingsView alumni={alumni} />}
         </main>
       </div>
       {logoutConfirmOpen && (

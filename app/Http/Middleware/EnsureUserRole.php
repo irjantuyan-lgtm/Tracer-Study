@@ -24,21 +24,6 @@ class EnsureUserRole
             return $next($request);
         }
 
-        $isAllowedFacultyWrite = $request->routeIs(
-            'users.store',
-            'admin-fakultas.program-studi.store',
-            'admin-fakultas.program-studi.destroy',
-        );
-        if ($nama_role === 'Admin Fakultas'
-            && ! in_array($request->method(), ['GET', 'OPTIONS'])
-            && ! $isAllowedFacultyWrite) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Akses ditolak. Admin Fakultas hanya dapat mengelola akun Admin Prodi dan cakupan program studinya.',
-            ], 403);
-        }
-
-        // 4. Cek apakah role user ada di dalam daftar role yang diizinkan di route
         if (! empty($roles) && ! in_array($nama_role, $roles)) {
             return response()->json([
                 'status' => 'error',
