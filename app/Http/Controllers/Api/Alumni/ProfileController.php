@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Alumni;
 use App\Models\AuditLog;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -58,7 +59,7 @@ class ProfileController extends Controller
             'no_telepon' => 'nullable|string|max:20',
             'alamat' => ['nullable', 'string', 'max:1000'],
             'agama' => ['nullable', 'string', 'max:50'],
-            'foto_profil' => ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max(2048)],
+            'foto_profil' => ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max(5120)],
             'akun_ig' => 'nullable|string|max:100',
             'akun_tiktok' => 'nullable|string|max:100',
             'akun_linkedin' => 'nullable|string|max:150',
@@ -76,16 +77,9 @@ class ProfileController extends Controller
             $user->update(['email' => $request->email_kontak]);
         }
 
-        // Logika Ganti Foto Profil langsung ke public/uploads/profil_alumni
+        $oldPhotoPath = null;
         if ($request->hasFile('foto_profil')) {
-            // Hapus foto lama jika ada
-            if ($alumni->foto_profil) {
-                $oldPath = public_path(ltrim($alumni->foto_profil, '/'));
-                if (file_exists($oldPath)) {
-                    @unlink($oldPath);
-                }
-            }
-
+            $oldPhotoPath = $alumni->foto_profil;
             $file = $request->file('foto_profil');
             $dir = public_path('uploads/profil_alumni');
             if (! file_exists($dir)) {
@@ -97,6 +91,9 @@ class ProfileController extends Controller
         }
 
         $alumni->update($data);
+
+        $this->deletePhotoFile($oldPhotoPath, $alumni->id);
+
         $alumni->load(['programStudi', 'riwayatPekerjaan']);
 
         AuditLog::catat('Memperbarui profil alumni', 'alumni', $alumni->id);
@@ -106,6 +103,67 @@ class ProfileController extends Controller
             'message' => 'Profil berhasil diperbarui',
             'data' => $alumni,
         ], 200);
+    }
+
+    public function destroyPhoto(): JsonResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $alumni = $this->findAlumni($user);
+
+        if (! $alumni) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data profil alumni tidak ditemukan',
+            ], 404);
+        }
+
+        $oldPhotoPath = $alumni->foto_profil;
+        if (! $oldPhotoPath) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Tidak ada foto profil untuk dihapus.',
+                'data' => $alumni,
+            ]);
+        }
+
+        $alumni->update(['foto_profil' => null]);
+        $this->deletePhotoFile($oldPhotoPath, $alumni->id);
+        $alumni->load(['programStudi', 'riwayatPekerjaan']);
+
+        AuditLog::catat('Menghapus foto profil alumni', 'alumni', $alumni->id);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Foto profil berhasil dihapus.',
+            'data' => $alumni,
+        ]);
+    }
+
+    private function deletePhotoFile(?string $photoPath, int $alumniId): void
+    {
+        if (! $photoPath) {
+            return;
+        }
+
+        $normalizedPath = str_replace('\\', '/', ltrim($photoPath, '/'));
+        $directory = match (true) {
+            str_starts_with($normalizedPath, 'uploads/profil_alumni/') => 'uploads/profil_alumni',
+            str_starts_with($normalizedPath, 'storage/profil_alumni/') => 'storage/profil_alumni',
+            default => null,
+        };
+
+        if ($directory === null) {
+            return;
+        }
+
+        $absolutePath = public_path($directory.'/'.basename($normalizedPath));
+        if (is_file($absolutePath) && ! unlink($absolutePath)) {
+            logger()->warning('Unable to remove the alumni profile photo.', [
+                'alumni_id' => $alumniId,
+                'path' => $absolutePath,
+            ]);
+        }
     }
 
     private function findAlumni(User $user): ?Alumni

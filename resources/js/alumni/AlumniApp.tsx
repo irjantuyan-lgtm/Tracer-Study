@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlumniPage, AlumniData } from "./types";
 import { AlumniSidebar, navItems } from "./components/AlumniSidebar";
 import { AlumniTopbar } from "./components/AlumniTopbar";
@@ -23,6 +23,8 @@ const validAlumniPages: AlumniPage[] = [
   "settings",
 ];
 
+const profileNoticeDurationMs = 3000;
+
 function getAlumniPage(): AlumniPage {
   if (typeof window === "undefined") return "dashboard";
   const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase() as AlumniPage;
@@ -44,6 +46,8 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
       return null;
     }
   });
+  const [profileNotice, setProfileNotice] = useState<{ message: string } | null>(null);
+  const profileRequestVersion = useRef(0);
 
   const handlePageChange = (next: AlumniPage) => {
     setPage(next);
@@ -65,6 +69,8 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
   const fetchProfile = async () => {
     const token = getAuthToken();
     if (!token) return;
+    const requestVersion = ++profileRequestVersion.current;
+
     try {
       const res = await fetch("/api/alumni/profil-saya", {
         headers: {
@@ -75,6 +81,8 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
         cache: "no-store",
       });
       const json = await res.json();
+      if (requestVersion !== profileRequestVersion.current) return;
+
       if (res.ok && json.status === "success" && json.data) {
         setAlumni(json.data);
         localStorage.setItem("alumni_data", JSON.stringify(json.data));
@@ -86,6 +94,25 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
       // Jika offline atau error, tetap gunakan data cache di state
     }
   };
+
+  const handleProfileUpdated = (updatedAlumni: AlumniData) => {
+    profileRequestVersion.current++;
+    setAlumni(updatedAlumni);
+    localStorage.setItem("alumni_data", JSON.stringify(updatedAlumni));
+  };
+
+  const handleProfileNotice = (message: string | null) => {
+    setProfileNotice(message ? { message } : null);
+  };
+
+  useEffect(() => {
+    if (!profileNotice) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setProfileNotice(null), profileNoticeDurationMs);
+    return () => window.clearTimeout(timeoutId);
+  }, [profileNotice]);
 
   useEffect(() => {
     fetchProfile();
@@ -104,6 +131,8 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
   );
 
   const handleLogout = async () => {
+    profileRequestVersion.current++;
+    handleProfileNotice(null);
     const revoked = await revokeCurrentSession();
     setAlumni(null);
     clearAuthToken();
@@ -138,11 +167,28 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
             onMenu={() => setMenuOpen(true)}
             alumni={alumni}
           />
+          {profileNotice && (
+            <div className="alumni-profile-toast" role="status">
+              <span>{profileNotice.message}</span>
+              <button
+                type="button"
+                className="alumni-profile-toast-dismiss"
+                onClick={() => handleProfileNotice(null)}
+                aria-label="Tutup notifikasi"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
           {page === "dashboard" && (
             <AlumniDashboardView navigate={handlePageChange} alumni={alumni} />
           )}
           {page === "profile" && (
-            <AlumniProfileView alumni={alumni} onUpdated={fetchProfile} />
+            <AlumniProfileView
+              alumni={alumni}
+              onUpdated={handleProfileUpdated}
+              onNoticeChange={handleProfileNotice}
+            />
           )}
           {page === "questionnaire" && (
             <AlumniQuestionnaireForm alumni={alumni} />

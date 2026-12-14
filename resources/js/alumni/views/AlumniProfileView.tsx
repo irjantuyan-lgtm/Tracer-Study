@@ -4,7 +4,7 @@ import { AlumniData, RiwayatPekerjaanItem } from "../types";
 import { getAuthToken } from "../../utils/auth";
 import { apiErrorMessage } from "../../services/api";
 
-const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
+const MAX_PROFILE_PHOTO_SIZE = 5 * 1024 * 1024;
 
 interface ProfileFormData {
   namaLengkap: string;
@@ -37,13 +37,14 @@ function profileFormFrom(alumni: AlumniData): ProfileFormData {
 export function AlumniProfileView({
   alumni,
   onUpdated,
+  onNoticeChange,
 }: {
   alumni?: AlumniData | null;
-  onUpdated?: () => void;
+  onUpdated?: (updatedAlumni: AlumniData) => void;
+  onNoticeChange?: (message: string | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(alumni?.foto_profil || null);
@@ -71,13 +72,15 @@ export function AlumniProfileView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (alumni) {
-      setFormData(profileFormFrom(alumni));
-      setPreviewPhoto(alumni.foto_profil || null);
-      setPhotoFile(null);
-      setJobs(alumni.riwayat_pekerjaan || []);
+    if (!alumni || editing) {
+      return;
     }
-  }, [alumni]);
+
+    setFormData(profileFormFrom(alumni));
+    setPreviewPhoto(alumni.foto_profil || null);
+    setPhotoFile(null);
+    setJobs(alumni.riwayat_pekerjaan || []);
+  }, [alumni, editing]);
 
   const getInitials = (name: string) => {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -94,7 +97,7 @@ export function AlumniProfileView({
       setPhotoFile(null);
       setPreviewPhoto(alumni?.foto_profil || null);
       event.target.value = "";
-      setError("Ukuran foto profil maksimal 2 MB.");
+      setError("Ukuran foto profil maksimal 5 MB.");
       return;
     }
 
@@ -115,6 +118,9 @@ export function AlumniProfileView({
       setPreviewPhoto(alumni.foto_profil || null);
     }
     setPhotoFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setError("");
     setEditing(false);
   };
@@ -128,7 +134,7 @@ export function AlumniProfileView({
 
     setSaving(true);
     setError("");
-    setSaved(false);
+    onNoticeChange?.(null);
 
     try {
       const payload = new FormData();
@@ -165,13 +171,68 @@ export function AlumniProfileView({
 
       if (json.data) {
         localStorage.setItem("alumni_data", JSON.stringify(json.data));
+        if (typeof json.data.foto_profil === "string") {
+          setPreviewPhoto(json.data.foto_profil);
+        }
       }
       setPhotoFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       setEditing(false);
-      setSaved(true);
-      onUpdated?.();
+      if (json.data) {
+        onUpdated?.(json.data);
+        onNoticeChange?.("Profil berhasil disimpan.");
+      }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Gagal menyimpan profil.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteProfilePhoto = async () => {
+    if (!alumni?.foto_profil || !window.confirm("Hapus foto profil?")) {
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      setError("Sesi login berakhir. Silakan login kembali.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    onNoticeChange?.(null);
+
+    try {
+      const response = await fetch("/api/alumni/profil-saya/foto", {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const json = await response.json();
+
+      if (!response.ok || !json.data) {
+        const validationMessage = json.errors
+          ? Object.values(json.errors as Record<string, string[]>).flat()[0]
+          : null;
+        throw new Error(apiErrorMessage(response.status, validationMessage || json.message, "Gagal menghapus foto profil."));
+      }
+
+      localStorage.setItem("alumni_data", JSON.stringify(json.data));
+      setPreviewPhoto(null);
+      setPhotoFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      onUpdated?.(json.data);
+      onNoticeChange?.("Foto profil berhasil dihapus.");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Gagal menghapus foto profil.");
     } finally {
       setSaving(false);
     }
@@ -291,15 +352,20 @@ export function AlumniProfileView({
             </button>
           </div>
         ) : (
-          <button type="button" className="secondary-button" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              onNoticeChange?.(null);
+              setEditing(true);
+            }}
+          >
             <AlumniIcon name="edit" size={17} /> Edit profil
           </button>
         )}
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
-      {saved && <p className="toast" role="status">Profil berhasil disimpan.</p>}
-
       <div className="profile-layout">
         <aside className="profile-summary card">
           <div className="avatar-container">
@@ -320,6 +386,7 @@ export function AlumniProfileView({
                 className="avatar-edit-overlay"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Pilih foto profil baru"
+                disabled={saving}
               >
                 <AlumniIcon name="edit" size={14} />
               </button>
@@ -334,10 +401,15 @@ export function AlumniProfileView({
           </div>
           {editing && (
             <>
-              <button type="button" className="photo-upload-btn" onClick={() => fileInputRef.current?.click()}>
+              <button type="button" className="photo-upload-btn" onClick={() => fileInputRef.current?.click()} disabled={saving}>
                 <AlumniIcon name="edit" size={13} /> Ubah Foto Profil
               </button>
-              <small className="photo-upload-limit">JPG, PNG, atau WebP. Maksimal 2 MB.</small>
+              {alumni.foto_profil && (
+                <button type="button" className="photo-delete-btn" onClick={() => void deleteProfilePhoto()} disabled={saving}>
+                  <AlumniIcon name="close" size={13} /> Hapus Foto Profil
+                </button>
+              )}
+              <small className="photo-upload-limit">JPG, PNG, atau WebP. Maksimal 5 MB.</small>
             </>
           )}
           <h2>{formData.namaLengkap || "Alumni"}</h2>

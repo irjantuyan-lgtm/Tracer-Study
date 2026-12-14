@@ -117,6 +117,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Profil
         Route::get('/alumni/profil-saya', [ProfileController::class, 'show']);
         Route::post('/alumni/profil-saya/update', [ProfileController::class, 'update']);
+        Route::delete('/alumni/profil-saya/foto', [ProfileController::class, 'destroyPhoto']);
 
         // Riwayat Pekerjaan
         Route::get('/alumni/pekerjaan', [RiwayatPekerjaanController::class, 'index']);

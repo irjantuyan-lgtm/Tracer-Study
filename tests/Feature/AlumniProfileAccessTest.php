@@ -77,7 +77,7 @@ class AlumniProfileAccessTest extends TestCase
         ]);
     }
 
-    public function test_profile_update_rejects_a_photo_over_two_megabytes_with_422(): void
+    public function test_profile_update_rejects_a_photo_over_five_megabytes_with_422(): void
     {
         $role = Role::create(['nama_role' => 'Alumni']);
         $program = $this->createProgram('IF');
@@ -91,7 +91,7 @@ class AlumniProfileAccessTest extends TestCase
 
         $this->actingAs($user)->post('/api/alumni/profil-saya/update', [
             'nama_lengkap' => 'Nama Tidak Tersimpan',
-            'foto_profil' => UploadedFile::fake()->image('foto-besar.jpg')->size(2049),
+            'foto_profil' => UploadedFile::fake()->image('foto-besar.jpg')->size(5121),
         ], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['foto_profil']);
@@ -103,39 +103,101 @@ class AlumniProfileAccessTest extends TestCase
         ]);
     }
 
-    public function test_profile_update_accepts_a_photo_of_exactly_two_megabytes(): void
+    public function test_profile_update_accepts_a_photo_at_the_five_megabyte_limit_and_replaces_the_existing_photo(): void
     {
         $role = Role::create(['nama_role' => 'Alumni']);
         $program = $this->createProgram('IF');
         $user = $this->createUser($role, $program, 'alumni@example.test');
+        $photoDirectory = public_path('uploads/profil_alumni');
+        if (! is_dir($photoDirectory)) {
+            mkdir($photoDirectory, 0755, true);
+        }
+        $oldPhotoPath = '/uploads/profil_alumni/test-old-'.bin2hex(random_bytes(8)).'.jpg';
+        $oldAbsolutePhotoPath = public_path(ltrim($oldPhotoPath, '/'));
+        $this->assertNotFalse(file_put_contents($oldAbsolutePhotoPath, 'old photo'));
         $profile = Alumni::create([
             'user_id' => $user->id,
             'prodi_id' => $program->id,
             'nim' => 'IF-001',
             'nama_lengkap' => 'Nama Alumni',
+            'foto_profil' => $oldPhotoPath,
         ]);
         $storedPhotoPath = null;
 
         try {
             $response = $this->actingAs($user)->post('/api/alumni/profil-saya/update', [
-                'foto_profil' => UploadedFile::fake()->image('foto-pas.jpg')->size(2048),
+                'foto_profil' => UploadedFile::fake()->image('foto-pas.jpg')->size(5120),
             ], ['Accept' => 'application/json']);
             $storedPhotoPath = $response->json('data.foto_profil');
 
             $response->assertOk()
                 ->assertJsonPath('data.nama_lengkap', 'Nama Alumni');
             $this->assertIsString($storedPhotoPath);
+            $this->assertNotSame($oldPhotoPath, $storedPhotoPath);
             $this->assertFileExists(public_path(ltrim($storedPhotoPath, '/')));
+            $this->assertFileDoesNotExist($oldAbsolutePhotoPath);
             $this->assertDatabaseHas('alumni', [
                 'id' => $profile->id,
                 'foto_profil' => $storedPhotoPath,
             ]);
         } finally {
-            if (is_string($storedPhotoPath)) {
-                $absolutePhotoPath = public_path(ltrim($storedPhotoPath, '/'));
-                if (is_file($absolutePhotoPath)) {
-                    unlink($absolutePhotoPath);
+            foreach ([$oldAbsolutePhotoPath, $storedPhotoPath] as $photoPath) {
+                if (is_string($photoPath)) {
+                    $absolutePhotoPath = str_starts_with($photoPath, '/uploads/')
+                        ? public_path(ltrim($photoPath, '/'))
+                        : $photoPath;
+                    if (is_file($absolutePhotoPath)) {
+                        unlink($absolutePhotoPath);
+                    }
                 }
+            }
+        }
+    }
+
+    public function test_alumni_can_delete_their_profile_photo_without_deleting_their_profile_or_account(): void
+    {
+        $role = Role::create(['nama_role' => 'Alumni']);
+        $program = $this->createProgram('IF');
+        $user = $this->createUser($role, $program, 'alumni@example.test');
+        $photoDirectory = public_path('uploads/profil_alumni');
+        if (! is_dir($photoDirectory)) {
+            mkdir($photoDirectory, 0755, true);
+        }
+
+        $photoPath = '/uploads/profil_alumni/test-delete-'.bin2hex(random_bytes(8)).'.jpg';
+        $absolutePhotoPath = public_path(ltrim($photoPath, '/'));
+        $this->assertNotFalse(file_put_contents($absolutePhotoPath, 'profile photo'));
+        $profile = Alumni::create([
+            'user_id' => $user->id,
+            'prodi_id' => $program->id,
+            'nim' => 'IF-001',
+            'nama_lengkap' => 'Nama Alumni',
+            'alamat' => 'Alamat Alumni',
+            'status_alumni' => 'Aktif',
+            'foto_profil' => $photoPath,
+        ]);
+
+        try {
+            $this->actingAs($user)->deleteJson('/api/alumni/profil-saya/foto')
+                ->assertOk()
+                ->assertJsonPath('message', 'Foto profil berhasil dihapus.')
+                ->assertJsonPath('data.foto_profil', null);
+            $this->actingAs($user)->deleteJson('/api/alumni/profil-saya/foto')
+                ->assertOk()
+                ->assertJsonPath('data.foto_profil', null);
+
+            $this->assertFileDoesNotExist($absolutePhotoPath);
+            $this->assertDatabaseHas('alumni', [
+                'id' => $profile->id,
+                'user_id' => $user->id,
+                'alamat' => 'Alamat Alumni',
+                'status_alumni' => 'Aktif',
+                'foto_profil' => null,
+            ]);
+            $this->assertDatabaseHas('users', ['id' => $user->id]);
+        } finally {
+            if (is_file($absolutePhotoPath)) {
+                unlink($absolutePhotoPath);
             }
         }
     }
