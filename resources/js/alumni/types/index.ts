@@ -56,6 +56,8 @@ export interface AlumniData {
   email_kontak: string;
   no_telepon?: string;
   domisili?: string;
+  alamat?: string | null;
+  agama?: string | null;
   status_alumni?: string;
   foto_profil?: string | null;
   akun_linkedin?: string;

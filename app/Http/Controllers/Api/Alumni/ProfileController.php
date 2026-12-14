@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\File;
 
 class ProfileController extends Controller
 {
@@ -55,7 +56,9 @@ class ProfileController extends Controller
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
             'no_telepon' => 'nullable|string|max:20',
-            'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'alamat' => ['nullable', 'string', 'max:1000'],
+            'agama' => ['nullable', 'string', 'max:50'],
+            'foto_profil' => ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max(2048)],
             'akun_ig' => 'nullable|string|max:100',
             'akun_tiktok' => 'nullable|string|max:100',
             'akun_linkedin' => 'nullable|string|max:150',

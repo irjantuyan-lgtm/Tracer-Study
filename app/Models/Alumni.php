@@ -3,16 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 
 class Alumni extends Model
 {
     protected $table = 'alumni';
+
     protected $fillable = [
-        'user_id', 'prodi_id', 'nim', 'nama_lengkap', 'tahun_masuk', 
-        'tahun_lulus', 'email_kontak', 'no_telepon', 'status_alumni', 
-        'akun_ig', 'akun_tiktok', 'akun_linkedin', 'is_lanjut_studi', 'detail_lanjut_studi', 'foto_profil'
+        'user_id', 'prodi_id', 'nim', 'nama_lengkap', 'tahun_masuk',
+        'tahun_lulus', 'email_kontak', 'no_telepon', 'alamat', 'agama', 'status_alumni',
+        'akun_ig', 'akun_tiktok', 'akun_linkedin', 'is_lanjut_studi', 'detail_lanjut_studi', 'foto_profil',
     ];
 
     protected $casts = [

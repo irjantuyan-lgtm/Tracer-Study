@@ -4,10 +4,14 @@ import { AlumniData, RiwayatPekerjaanItem } from "../types";
 import { getAuthToken } from "../../utils/auth";
 import { apiErrorMessage } from "../../services/api";
 
+const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
+
 interface ProfileFormData {
   namaLengkap: string;
   email: string;
   telepon: string;
+  alamat: string;
+  agama: string;
   linkedin: string;
   instagram: string;
   tiktok: string;
@@ -20,6 +24,8 @@ function profileFormFrom(alumni: AlumniData): ProfileFormData {
     namaLengkap: alumni.nama_lengkap || "",
     email: alumni.email_kontak || "",
     telepon: alumni.no_telepon || "",
+    alamat: alumni.alamat || "",
+    agama: alumni.agama || "",
     linkedin: alumni.akun_linkedin || "",
     instagram: alumni.akun_ig || "",
     tiktok: alumni.akun_tiktok || "",
@@ -53,6 +59,8 @@ export function AlumniProfileView({
       namaLengkap: "",
       email: "",
       telepon: "",
+      alamat: "",
+      agama: "",
       linkedin: "",
       instagram: "",
       tiktok: "",
@@ -82,6 +90,15 @@ export function AlumniProfileView({
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (file.size > MAX_PROFILE_PHOTO_SIZE) {
+      setPhotoFile(null);
+      setPreviewPhoto(alumni?.foto_profil || null);
+      event.target.value = "";
+      setError("Ukuran foto profil maksimal 2 MB.");
+      return;
+    }
+
+    setError("");
     setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -118,6 +135,8 @@ export function AlumniProfileView({
       payload.append("nama_lengkap", formData.namaLengkap.trim());
       payload.append("email_kontak", formData.email.trim());
       payload.append("no_telepon", formData.telepon.trim());
+      payload.append("alamat", formData.alamat.trim());
+      payload.append("agama", formData.agama);
       payload.append("akun_linkedin", formData.linkedin.trim());
       payload.append("akun_ig", formData.instagram.trim());
       payload.append("akun_tiktok", formData.tiktok.trim());
@@ -314,9 +333,12 @@ export function AlumniProfileView({
             />
           </div>
           {editing && (
-            <button type="button" className="photo-upload-btn" onClick={() => fileInputRef.current?.click()}>
-              <AlumniIcon name="edit" size={13} /> Ubah Foto Profil
-            </button>
+            <>
+              <button type="button" className="photo-upload-btn" onClick={() => fileInputRef.current?.click()}>
+                <AlumniIcon name="edit" size={13} /> Ubah Foto Profil
+              </button>
+              <small className="photo-upload-limit">JPG, PNG, atau WebP. Maksimal 2 MB.</small>
+            </>
           )}
           <h2>{formData.namaLengkap || "Alumni"}</h2>
           <p>Alumni · {programName} · {alumni.tahun_lulus || "-"}</p>
@@ -333,7 +355,7 @@ export function AlumniProfileView({
             <span className="card-icon orange"><AlumniIcon name="user" /></span>
             <div>
               <h2>Informasi pribadi</h2>
-              <p>Informasi akademik berasal dari data yang dikelola program studi.</p>
+              <p>Informasi akademik berasal dari program studi; alamat dan agama dapat diperbarui.</p>
             </div>
           </div>
           <div className="form-grid">
@@ -365,6 +387,33 @@ export function AlumniProfileView({
                 onChange={(event) => setFormData({ ...formData, telepon: event.target.value })}
                 disabled={!editing || saving}
               />
+            </label>
+            <label className="full">
+              Alamat
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={formData.alamat}
+                onChange={(event) => setFormData({ ...formData, alamat: event.target.value })}
+                disabled={!editing || saving}
+              />
+            </label>
+            <label>
+              Agama
+              <select
+                value={formData.agama}
+                onChange={(event) => setFormData({ ...formData, agama: event.target.value })}
+                disabled={!editing || saving}
+              >
+                <option value="">Pilih agama</option>
+                {["Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu", "Lainnya"].map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Status alumni (dikelola admin)
+              <input value={alumni.status_alumni || "-"} disabled />
             </label>
             <label>
               NIM

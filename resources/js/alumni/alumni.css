@@ -2394,6 +2394,13 @@
     background: #ffe3d1;
   }
 
+  .photo-upload-limit {
+    display: block;
+    margin: -6px 0 12px;
+    color: var(--muted);
+    font-size: 9px;
+  }
+
   /* History Modals (Lihat Jawaban & Lihat Ringkasan) */
   .modal-history {
     max-width: 620px;
