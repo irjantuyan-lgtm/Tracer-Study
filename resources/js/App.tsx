@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Page, Role, ModalData, PeriodeApiItem, PertanyaanApiItem } from "./types";
 import { nav } from "./data";
-import { Button, Icon, Modal } from "./components/common";
+import { Icon, LogoutConfirmModal, Modal } from "./components/common";
 import { Sidebar, Header } from "./components/layout";
 import { AlumniApp } from "./alumni";
 import { PasswordResetView } from "./components/PasswordResetView";
@@ -357,7 +357,7 @@ export default function App() {
           ) : (
             <>
           {page === "dashboard" && (
-            <DashboardView navigate={changePage} role={role} />
+            <DashboardView navigate={changePage} />
           )}
 
           {page === "alumni" && (
@@ -522,22 +522,10 @@ export default function App() {
       </div>
 
       {logoutConfirmOpen && (
-        <Modal
-          title="Konfirmasi keluar"
-          close={() => setLogoutConfirmOpen(false)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
-                Batal
-              </Button>
-              <Button variant="danger" onClick={confirmLogout}>
-                Ya, keluar
-              </Button>
-            </>
-          }
-        >
-          <p>Apakah Anda yakin ingin keluar dari akun?</p>
-        </Modal>
+        <LogoutConfirmModal
+          onClose={() => setLogoutConfirmOpen(false)}
+          onConfirm={confirmLogout}
+        />
       )}
 
       {modal && (

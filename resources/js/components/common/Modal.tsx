@@ -47,6 +47,8 @@ export interface ModalProps {
   children?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+  bodyClassName?: string;
 }
 
 function PasswordVisibilityButton({
@@ -120,6 +122,8 @@ export function Modal({
   onClose,
   children,
   footer,
+  className = "",
+  bodyClassName = "",
 }: ModalProps) {
   const handleClose = onClose || close || (() => { });
   const [prodiList, setProdiList] = useState<ProdiOption[]>([]);
@@ -360,8 +364,8 @@ if (children) {
   return (
     <div className="modal-backdrop" onMouseDown={handleClose}>
       <div
-        className="modal"
-        style={{ maxWidth: "560px", width: "100%" }}
+        className={`modal ${className}`.trim()}
+        style={className ? undefined : { maxWidth: "560px", width: "100%" }}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
@@ -373,7 +377,10 @@ if (children) {
             <Icon name="close" />
           </button>
         </div>
-        <div style={{ padding: "16px 24px", color: "var(--ink-700)" }}>
+        <div
+          className={bodyClassName}
+          style={bodyClassName ? undefined : { padding: "16px 24px", color: "var(--ink-700)" }}
+        >
           {children}
         </div>
         {footer && (

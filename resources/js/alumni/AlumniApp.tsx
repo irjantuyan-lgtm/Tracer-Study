@@ -7,7 +7,7 @@ import { AlumniProfileView } from "./views/AlumniProfileView";
 import { AlumniQuestionnaireForm } from "./views/AlumniQuestionnaireForm";
 import { AlumniHistoryView } from "./views/AlumniHistoryView";
 import { AlumniSettingsView } from "./views/AlumniSettingsView";
-import { Button, Modal } from "../components/common";
+import { LogoutConfirmModal } from "../components/common";
 import { clearAuthToken, getAuthToken, revokeCurrentSession } from "../utils/auth";
 import { can } from "../utils/permissions";
 import "./alumni.css";
@@ -172,22 +172,10 @@ export function AlumniApp({ onLogout }: AlumniAppProps) {
         </main>
       </div>
       {logoutConfirmOpen && (
-        <Modal
-          title="Konfirmasi keluar"
-          close={() => setLogoutConfirmOpen(false)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
-                Batal
-              </Button>
-              <Button variant="danger" onClick={confirmLogout}>
-                Ya, keluar
-              </Button>
-            </>
-          }
-        >
-          <p>Apakah Anda yakin ingin keluar dari akun?</p>
-        </Modal>
+        <LogoutConfirmModal
+          onClose={() => setLogoutConfirmOpen(false)}
+          onConfirm={confirmLogout}
+        />
       )}
     </div>
   );

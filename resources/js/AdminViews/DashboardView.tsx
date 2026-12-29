@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Page, Role } from "../types";
-import { roles } from "../data";
+import { Page } from "../types";
 import { Icon, StatCard } from "../components/common";
 import { formatDateTimeWita } from "../utils";
 import { getAuthToken } from "../utils/auth";
@@ -24,10 +23,8 @@ interface DashboardActivity {
 
 export function DashboardView({
   navigate,
-  role,
 }: {
   navigate: (page: Page) => void;
-  role: Role;
 }) {
   const [stats, setStats] = useState<DashboardStats>({
     periode_aktif: "-",
@@ -84,29 +81,9 @@ export function DashboardView({
     stats.total_peserta_periode > 0
       ? Math.round((100 - stats.persentase_selesai) * 10) / 10
       : 0;
-  const bars = [
-    { label: "Sudah Mengisi", filled: stats.persentase_selesai, unfilled: 0 },
-    { label: "Belum Mengisi", filled: 0, unfilled: belumPersen },
-  ];
-
   return (
-    <>
-      <div className="hero-heading">
-        <div>
-          <p className="eyebrow">RINGKASAN HARI INI</p>
-          <h1>Halo, {roles[role].greeting}</h1>
-          <p>Berikut perkembangan tracer study yang perlu Anda ketahui.</p>
-        </div>
-        <div className="date-pill">
-          <span>Periode aktif</span>
-          <strong>{loading ? "..." : stats.periode_aktif}</strong>
-        </div>
-      </div>
-      {error && (
-        <p style={{ color: "#dc2626", marginBottom: "1rem", fontSize: "0.95rem" }}>
-          {error}
-        </p>
-      )}
+    <div className="dashboard-page">
+      {error && <p className="dashboard-error" role="alert">{error}</p>}
       <section className="stats-grid">
         <StatCard
           icon="users"
@@ -140,37 +117,49 @@ export function DashboardView({
       <section className="dashboard-grid">
         <article className="panel participation-panel">
           <div className="panel-head">
-            <div>
-              <h2>Tingkat Partisipasi Alumni</h2>
-              <p>Ringkasan progres periode {stats.periode_aktif}</p>
+            <div className="dashboard-panel-title">
+              <span className="dashboard-panel-icon orange"><Icon name="chart" size={22} /></span>
+              <div>
+                <h2>Tingkat Partisipasi Alumni</h2>
+                <p>Ringkasan progres periode {stats.periode_aktif}</p>
+              </div>
             </div>
             <button className="text-action" onClick={() => navigate("report")}>
-              Lihat laporan <Icon name="arrow" size={15} />
+              Lihat Laporan <Icon name="arrow" size={15} />
             </button>
           </div>
-          <div className="bar-chart">
-            {bars.map((bar) => (
-              <div className="bar-item" key={bar.label}>
-                <div className="bar-track grouped">
-                  <span
-                    className="filled"
-                    title={`Sudah mengisi ${bar.filled}%`}
-                    style={{ height: `${bar.filled}%` }}
-                  />
-                  <span
-                    className="unfilled"
-                    title={`Belum mengisi ${bar.unfilled}%`}
-                    style={{ height: `${bar.unfilled}%` }}
-                  />
-                </div>
-                <small>{bar.label}</small>
-              </div>
-            ))}
+          <div className="participation-chart">
+            <div className="chart-y-labels" aria-hidden="true">
+              <span>100%</span>
+              <span>75%</span>
+              <span>50%</span>
+              <span>25%</span>
+              <span>0%</span>
+            </div>
+            <svg
+              className="participation-chart-svg"
+              viewBox="0 0 700 220"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={`Partisipasi alumni ${stats.persentase_selesai}% sudah mengisi dan ${belumPersen}% belum mengisi`}
+            >
+              {[10, 60, 110, 160, 210].map((y) => (
+                <line key={y} x1="0" y1={y} x2="700" y2={y} className="chart-grid-line" />
+              ))}
+              <polyline
+                points={`4,${210 - (stats.persentase_selesai * 2)} 350,${210 - (stats.persentase_selesai * 2)} 696,${210 - (belumPersen * 2)}`}
+                className="chart-progress-line"
+              />
+              <circle cx="4" cy={210 - (stats.persentase_selesai * 2)} r="4" className="chart-point" />
+              <circle cx="350" cy={210 - (stats.persentase_selesai * 2)} r="4" className="chart-point" />
+              <circle cx="696" cy={210 - (belumPersen * 2)} r="4" className="chart-point" />
+            </svg>
+            <div className="chart-x-labels" aria-hidden="true">
+              <span>Sudah Mengisi</span>
+              <span>Belum Mengisi</span>
+            </div>
           </div>
           <div className="chart-summary">
-            <span>
-              <strong>{stats.persentase_selesai}%</strong> tingkat partisipasi saat ini
-            </span>
             <span className="chart-legends">
               <span className="legend">
                 <i /> Sudah mengisi
@@ -183,14 +172,22 @@ export function DashboardView({
         </article>
         <article className="panel employment-panel">
           <div className="panel-head">
-            <div>
-              <h2>Partisipasi Kuesioner</h2>
-              <p>Progres periode {stats.periode_aktif}</p>
+            <div className="dashboard-panel-title">
+              <span className="dashboard-panel-icon orange"><span className="dashboard-pie-icon" /></span>
+              <div>
+                <h2>Partisipasi Kuesioner</h2>
+                <p>Progres periode {stats.periode_aktif}</p>
+              </div>
             </div>
-            <button className="more-button">•••</button>
+            <span className="dashboard-dot-pattern" aria-hidden="true" />
           </div>
           <div className="donut-wrap">
-            <div className="donut participation-donut">
+            <div
+              className="donut participation-donut"
+              style={{
+                background: `conic-gradient(var(--brand-500) 0% ${stats.persentase_selesai}%, #e5e7eb ${stats.persentase_selesai}% 100%)`,
+              }}
+            >
               <div>
                 <strong>{stats.persentase_selesai}%</strong>
                 <small>Terisi</small>
@@ -206,6 +203,9 @@ export function DashboardView({
                 Belum mengisi <b>{stats.belum_mengisi.toLocaleString("id-ID")}</b>
               </span>
             </div>
+          </div>
+          <div className="donut-decoration" aria-hidden="true">
+            <i /><i /><i /><span><Icon name="arrow" size={21} /></span>
           </div>
         </article>
       </section>
@@ -234,6 +234,6 @@ export function DashboardView({
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
