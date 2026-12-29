@@ -55,6 +55,8 @@ class AuthController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Akun dinonaktifkan.'], 403);
         }
 
+        $user->setAttribute('permissions', $user->permissionNames());
+
         // Buat Token
         $token = $user->createToken('auth_token')->plainTextToken;
         AuditLog::catat('Login berhasil', 'users', $user->id, $user->id);

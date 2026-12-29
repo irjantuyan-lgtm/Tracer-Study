@@ -158,7 +158,7 @@ export async function importUsers(
       errors.push({ baris: rowNumber, username: user.username, pesan: "is_active harus bernilai 1/0 atau Aktif/Nonaktif." });
     } else {
       try {
-        await apiRequest("/api/users", {
+        await apiRequest("/api/users/import-row", {
           method: "POST",
           body: JSON.stringify({
             username: user.username,

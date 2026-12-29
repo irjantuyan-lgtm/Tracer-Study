@@ -70,14 +70,21 @@ export function DirectoryView({
   }[type];
 
   const resource = type === "lecturers" ? "dosen" : type === "employees" ? "pegawai" : "prodi";
-  const canCreate = can(`${resource}.tambah`, role);
-  const canUpdate = can(`${resource}.ubah`, role);
-  const canDelete = can(`${resource}.hapus`, role);
+  const canManageProgramScope = role === "faculty" && type === "programs";
+  const canScopePrograms = canManageProgramScope && can("prodi.cakupan", role);
+  const canCreate = type === "programs" && canManageProgramScope
+    ? canScopePrograms
+    : can(`${resource}.tambah`, role);
+  const canUpdate = type === "programs" && role !== "super"
+    ? false
+    : can(`${resource}.ubah`, role);
+  const canDelete = type === "programs" && role !== "super"
+    ? false
+    : can(`${resource}.hapus`, role);
   const canExport = can(`${resource}.export`, role);
   const canImport = type === "lecturers" && can("dosen.impor", role);
   const readOnly = type === "programs" && role === "program";
-  const canManageProgramScope = role === "faculty" && type === "programs";
-  const canRemoveProgramScope = canManageProgramScope && canDelete;
+  const canRemoveProgramScope = canScopePrograms;
   const hasActions = type !== "programs" || (!readOnly && (canUpdate || canDelete)) ||
     (canManageProgramScope && (canCreate || canRemoveProgramScope));
   const columnCount = (type === "programs" ? 5 : 7) + Number(hasActions);

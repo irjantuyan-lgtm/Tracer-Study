@@ -35,7 +35,8 @@ export type IconName =
   | "history"
   | "building"
   | "upload"
-  | "shield";
+  | "shield"
+  | "logout";
 
 export interface RoleInfo {
   label: string;

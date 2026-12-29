@@ -116,6 +116,12 @@ export function Icon({
         <path d="m9 12 2 2 4-5" />
       </>
     ),
+    logout: (
+      <>
+        <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7" />
+        <path d="M10 12h11m0 0-4-4m4 4-4 4" />
+      </>
+    ),
   };
 
   return (

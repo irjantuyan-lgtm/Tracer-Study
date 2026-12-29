@@ -47,6 +47,8 @@ export interface ModalProps {
   children?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+  bodyClassName?: string;
 }
 
 function PasswordVisibilityButton({
@@ -120,6 +122,8 @@ export function Modal({
   onClose,
   children,
   footer,
+  className = "",
+  bodyClassName = "",
 }: ModalProps) {
   const handleClose = onClose || close || (() => { });
   const [prodiList, setProdiList] = useState<ProdiOption[]>([]);
@@ -360,8 +364,8 @@ if (children) {
   return (
     <div className="modal-backdrop" onMouseDown={handleClose}>
       <div
-        className="modal"
-        style={{ maxWidth: "560px", width: "100%" }}
+        className={`modal ${className}`.trim()}
+        style={className ? undefined : { maxWidth: "560px", width: "100%" }}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
@@ -373,7 +377,10 @@ if (children) {
             <Icon name="close" />
           </button>
         </div>
-        <div style={{ padding: "16px 24px", color: "var(--ink-700)" }}>
+        <div
+          className={bodyClassName}
+          style={bodyClassName ? undefined : { padding: "16px 24px", color: "var(--ink-700)" }}
+        >
           {children}
         </div>
         {footer && (
@@ -600,10 +607,10 @@ const submit = async (e: FormEvent) => {
       const payload: Record<string, unknown> = {
         username,
         role_id: Number(userRoleId),
-        is_active: userIsActive,
         prodi_id: isProgramAdminRole ? Number(prodiId) : null,
       };
-      if (userPassword.trim()) {
+      if (!isUpdate) {
+        payload.is_active = userIsActive;
         payload.password = userPassword;
       }
       const result = await apiRequest<unknown>(url, {
@@ -799,18 +806,20 @@ return (
                 ))}
               </select>
             </label>
-            <label>
-              <span>Status akun</span>
-              <span className="form-switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={userIsActive}
-                  onChange={(event) => setUserIsActive(event.target.checked)}
-                />
-                {userIsActive ? "Aktif" : "Nonaktif"}
-              </span>
-            </label>
+            {!isEdit && (
+              <label>
+                <span>Status akun awal</span>
+                <span className="form-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={userIsActive}
+                    onChange={(event) => setUserIsActive(event.target.checked)}
+                  />
+                  {userIsActive ? "Aktif" : "Nonaktif"}
+                </span>
+              </label>
+            )}
           </div>
           {isProgramAdminRole && (
             <label>
@@ -832,23 +841,25 @@ return (
               </select>
             </label>
           )}
-          <label>
-            {isEdit ? "Password baru (kosongkan jika tidak diubah)" : "Password"}
-            <div className="password-field">
-              <input
-                required={!isEdit}
-                type={showUserPassword ? "text" : "password"}
-                minLength={6}
-                value={userPassword}
-                onChange={(e) => setUserPassword(e.target.value)}
-                placeholder={isEdit ? "Kosongkan jika tetap" : "Minimal 6 karakter"}
-              />
-              <PasswordVisibilityButton
-                visible={showUserPassword}
-                onToggle={() => setShowUserPassword((visible) => !visible)}
-              />
-            </div>
-          </label>
+          {!isEdit && (
+            <label>
+              Password awal
+              <div className="password-field">
+                <input
+                  required
+                  type={showUserPassword ? "text" : "password"}
+                  minLength={6}
+                  value={userPassword}
+                  onChange={(e) => setUserPassword(e.target.value)}
+                  placeholder="Minimal 6 karakter"
+                />
+                <PasswordVisibilityButton
+                  visible={showUserPassword}
+                  onToggle={() => setShowUserPassword((visible) => !visible)}
+                />
+              </div>
+            </label>
+          )}
         </>
       ) : type === "directory" ? (
         <>

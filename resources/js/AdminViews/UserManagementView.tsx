@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Role, UserApiItem, ProdiApiItem } from "../types";
-import { PageIntro, Button, TableActions, Toolbar } from "../components/common";
+import { PageIntro, Button, Modal, TableActions, Toolbar } from "../components/common";
 import { ConfirmDeleteModal } from "../components/common/ConfirmDeleteModal";
-import { apiRequest } from "../services/api";
+import { apiBlob, apiRequest, selectedQuery } from "../services/api";
 import { can } from "../utils/permissions";
 import { fetchUserRoles, UserRoleOption } from "../services/user";
 import { UserImportModal } from "../components/common/UserImportModal";
@@ -30,6 +30,10 @@ export function UserManagementView({
   const [error, setError] = useState("");
   const [deleteItem, setDeleteItem] = useState<UserApiItem | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [resetPasswordUser, setResetPasswordUser] = useState<UserApiItem | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -90,41 +94,81 @@ export function UserManagementView({
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (filteredUsers.length === 0) {
       notify("Tidak ada data user untuk diekspor.");
       return;
     }
 
-    const rows = [
-      ["Nama", "Username", "Role", "Prodi", "Jabatan", "Status"],
-      ...filteredUsers.map((user) => [
-        user.nama || "",
-        user.username,
-        user.role?.nama_role || `Role #${user.role_id}`,
-        user.program_studi?.nama_prodi ||
-          (typeof user.prodi === "string" ? user.prodi : user.prodi?.nama_prodi) ||
-          "",
-        user.jabatan || "",
-        user.is_active === true || Number(user.is_active) === 1 ? "Aktif" : "Nonaktif",
-      ]),
-    ];
-    const csv = "\uFEFF" + rows
-      .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "Data_Manajemen_User.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-    notify("Data user berhasil diekspor.");
+    try {
+      const query = selectedQuery({
+        role_id: selectedRole === "all" ? "" : selectedRole,
+        prodi_id: selectedProgram === "all" ? "" : selectedProgram,
+        search: search.trim(),
+      });
+      const blob = await apiBlob(`/api/users/export${query ? `?${query}` : ""}`, "text/csv, application/json");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Data_Manajemen_User.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+      notify("Data user berhasil diekspor.");
+    } catch (exportError: unknown) {
+      notify(exportError instanceof Error ? exportError.message : "Gagal mengekspor data user.");
+    }
   };
 
-  const canManage = can("users.ubah", role) || can("users.hapus", role);
+  const canUpdate = can("users.ubah", role);
   const canCreate = can("users.tambah", role);
+  const canImport = can("users.import", role);
+  const canChangeStatus = can("users.status", role);
+  const canResetPassword = can("users.reset_password", role);
+  const canDelete = can("users.hapus", role);
   const canExport = can("users.export", role);
+  const canManage = canUpdate || canChangeStatus || canResetPassword || canDelete;
   const columnCount = 7 + Number(canManage);
+
+  const toggleUserStatus = async (user: UserApiItem) => {
+    const isActive = user.is_active === true || Number(user.is_active) === 1;
+    const nextStatus = !isActive;
+    if (!window.confirm(`Apakah Anda yakin ingin ${nextStatus ? "mengaktifkan" : "menonaktifkan"} akun ${user.username}?`)) {
+      return;
+    }
+
+    try {
+      const result = await apiRequest<unknown>(`/api/users/${user.id}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ is_active: nextStatus }),
+      });
+      notify(result.message || "Status akun berhasil diubah.");
+      await loadData();
+    } catch (statusError: unknown) {
+      notify(statusError instanceof Error ? statusError.message : "Gagal mengubah status akun.");
+    }
+  };
+
+  const submitPasswordReset = async () => {
+    if (!resetPasswordUser || savingPassword) return;
+    setSavingPassword(true);
+    try {
+      const result = await apiRequest<unknown>(`/api/users/${resetPasswordUser.id}/reset-password`, {
+        method: "PUT",
+        body: JSON.stringify({
+          password: newPassword,
+          password_confirmation: passwordConfirmation,
+        }),
+      });
+      notify(result.message || "Kata sandi berhasil direset.");
+      setResetPasswordUser(null);
+      setNewPassword("");
+      setPasswordConfirmation("");
+    } catch (resetError: unknown) {
+      notify(resetError instanceof Error ? resetError.message : "Gagal mereset kata sandi.");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
 
   return (
     <>
@@ -133,7 +177,7 @@ export function UserManagementView({
         title="Manajemen User"
         description="Kelola akun staf, dosen/pegawai, dan alumni dalam satu daftar."
         action={
-          canCreate || canExport ? (
+          canCreate || canImport || canExport ? (
             <div className="action-row">
               {canExport && (
                 <Button
@@ -145,14 +189,12 @@ export function UserManagementView({
                   Ekspor
                 </Button>
               )}
-              {canCreate && (
-                <>
-                  <Button variant="secondary" icon="upload" onClick={() => setImportOpen(true)}>
-                    Impor Excel
-                  </Button>
-                  <Button icon="plus" onClick={openModal}>Buat Akun</Button>
-                </>
+              {canImport && (
+                <Button variant="secondary" icon="upload" onClick={() => setImportOpen(true)}>
+                  Impor Excel
+                </Button>
               )}
+              {canCreate && <Button icon="plus" onClick={openModal}>Buat Akun</Button>}
             </div>
           ) : undefined
         }
@@ -216,12 +258,30 @@ export function UserManagementView({
                       {canManage && (
                         <td>
                           <TableActions
-                            onEdit={can("users.ubah", role) ? () => openEdit(user) : undefined}
-                            onDelete={can("users.hapus", role) && String(user.id) !== localStorage.getItem("user_id") ? () => setDeleteItem(user) : undefined}
-                            deleteDisabled={can("users.hapus", role) && String(user.id) === localStorage.getItem("user_id")}
+                            onEdit={canUpdate ? () => openEdit(user) : undefined}
+                            onDelete={canDelete && String(user.id) !== localStorage.getItem("user_id") ? () => setDeleteItem(user) : undefined}
+                            deleteDisabled={canDelete && String(user.id) === localStorage.getItem("user_id")}
                             deleteTitle={String(user.id) === localStorage.getItem("user_id") ? "Tidak dapat menghapus akun sendiri" : "Hapus"}
                             deleteAriaLabel={String(user.id) === localStorage.getItem("user_id") ? "Tidak dapat menghapus akun sendiri" : "Hapus akun"}
                           />
+                          {canChangeStatus && (
+                            <button
+                              type="button"
+                              className="table-action-detail"
+                              onClick={() => void toggleUserStatus(user)}
+                            >
+                              {user.is_active === true || Number(user.is_active) === 1 ? "Nonaktifkan" : "Aktifkan"}
+                            </button>
+                          )}
+                          {canResetPassword && (
+                            <button
+                              type="button"
+                              className="table-action-detail"
+                              onClick={() => setResetPasswordUser(user)}
+                            >
+                              Reset kata sandi
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -252,6 +312,56 @@ export function UserManagementView({
           onImported={() => { void loadData(); }}
           notify={notify}
         />
+      )}
+      {resetPasswordUser && (
+        <Modal
+          title={`Reset kata sandi — ${resetPasswordUser.username}`}
+          onClose={() => {
+            if (!savingPassword) {
+              setResetPasswordUser(null);
+              setNewPassword("");
+              setPasswordConfirmation("");
+            }
+          }}
+          footer={
+            <div className="action-row" style={{ justifyContent: "flex-end" }}>
+              <Button
+                variant="secondary"
+                disabled={savingPassword}
+                onClick={() => setResetPasswordUser(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                disabled={savingPassword || newPassword.length < 6 || newPassword !== passwordConfirmation}
+                onClick={() => void submitPasswordReset()}
+              >
+                {savingPassword ? "Menyimpan..." : "Simpan kata sandi"}
+              </Button>
+            </div>
+          }
+        >
+          <label>
+            Kata sandi baru
+            <input
+              type="password"
+              minLength={6}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+            />
+          </label>
+          <label>
+            Konfirmasi kata sandi baru
+            <input
+              type="password"
+              minLength={6}
+              autoComplete="new-password"
+              value={passwordConfirmation}
+              onChange={(event) => setPasswordConfirmation(event.target.value)}
+            />
+          </label>
+        </Modal>
       )}
     </>
   );

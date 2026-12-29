@@ -167,9 +167,10 @@ export function Header({
 
   // Jika dipanggil sebagai Topbar layout utama (dengan role & menu)
   const currentRole = role || "super";
+  const isDashboard = title === "Dashboard";
 
   return (
-    <header className="topbar">
+    <header className={`topbar${isDashboard ? " dashboard-topbar" : ""}`}>
       <div className="header-title">
         {menu && (
           <button className="menu-button" onClick={menu}>
@@ -177,7 +178,10 @@ export function Header({
           </button>
         )}
         <div>
-          <p>{roles[currentRole].label}</p>
+          <p>
+            {roles[currentRole].label}
+            {isDashboard && <span className="dashboard-wave" aria-hidden="true"> 👋</span>}
+          </p>
           <strong>{title}</strong>
         </div>
       </div>

@@ -11,3 +11,4 @@ export * from "./Badge";
 export * from "./Input";
 export * from "./EmptyState";
 export * from "./ConfirmDeleteModal";
+export * from "./LogoutConfirmModal";
